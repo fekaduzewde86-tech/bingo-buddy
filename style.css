@@ -185,6 +185,9 @@ header.main h1 span { color:var(--accent); }
 .hero .logo span { color:var(--accent); }
 .hero .tagline { color:var(--sub); font-size:14px; margin-top:4px; }
 .menu { display:flex; flex-direction:column; gap:10px; }
+/* hidden attribute must beat component display styles */
+[hidden] { display:none !important; }
+
 .menu-btn {
   display:block; text-align:center; text-decoration:none; border:none; cursor:pointer;
   background:var(--panel); color:var(--text); border:1px solid var(--panel-border);
