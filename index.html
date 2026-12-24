@@ -32,7 +32,7 @@
   </div>
 
   <div class="menu">
-    <button class="menu-btn" id="installBtn" hidden data-i18n="installApp"></button>
+    <button class="menu-btn" id="installBtn" data-i18n="installApp"></button>
     <a class="menu-btn primary" href="solo.html" data-i18n="playSolo"></a>
     <a class="menu-btn" href="host.html" data-i18n="hostGame"></a>
     <a class="menu-btn" href="join.html" data-i18n="joinGame"></a>
@@ -75,7 +75,7 @@
   initI18n();
   initTheme();
   wireInstall();
-  wireQr('appQr', location.origin + '/join.html', 220);
+  wireQr('appQr', 'local:qr-join.png', 220);
   const ov = document.getElementById('howtoOverlay');
   document.getElementById('howtoBtn').addEventListener('click', () => ov.classList.add('show'));
   document.getElementById('howtoClose').addEventListener('click', () => ov.classList.remove('show'));

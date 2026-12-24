@@ -9,10 +9,7 @@ window.addEventListener('beforeinstallprompt', e => {
 });
 
 window.addEventListener('appinstalled', () => {
-  deferredPrompt = null;
-  const b = document.getElementById('installBtn');
-  if (b) b.hidden = true;
-  hideInstallHelp();
+  deferredPrompt = null;   // button stays visible; tapping it now shows "already installed"
 });
 
 function isStandalone() {
@@ -24,6 +21,13 @@ function isStandalone() {
 function installSteps() {
   const ua = navigator.userAgent || '';
   const am = (localStorage.getItem('bb-lang') || 'en') === 'am';
+  if (isStandalone()) return am ? [
+    '✅ Bingo Buddy ዏወድሞ ተጭኗል — አሁን በተጫነው መተግበሪያ ውስጥ ነዎት!',
+    'ይህን ቁልፍ እንደገና መጫን አያስፈልግም። በመነሻ ማያዎ ላይ ያለውን አዶ ብቻ ይጠቀሙ።'
+  ] : [
+    '✅ Bingo Buddy is already installed — you are inside the installed app!',
+    'No need to install again. Just use the Bingo Buddy icon on your home screen.'
+  ];
   if (/iPhone|iPad|iPod/.test(ua)) return am ? [
     '1. ከታች ያለውን Share ቁልፍ (⬆) ይንኩ።',
     '2. ዝርዝሩን ውስጥ «Add to Home Screen» ይምረጡ።',
@@ -82,17 +86,13 @@ function hideInstallHelp() {
 }
 
 async function installApp() {
-  if (isStandalone()) return;
+  if (isStandalone()) { showInstallHelp(); return; }
   if (deferredPrompt) {
     try {
       deferredPrompt.prompt();                       // real Chrome install dialog
       const choice = await deferredPrompt.userChoice;
       deferredPrompt = null;
-      if (choice && choice.outcome === 'accepted') {
-        const b = document.getElementById('installBtn');
-        if (b) b.hidden = true;
-        return;
-      }
+      if (choice && choice.outcome === 'accepted') return; // installed; button stays, tap shows already-installed
     } catch (err) { deferredPrompt = null; /* expired event — fall through to steps */ }
   }
   showInstallHelp();                                  // Samsung / Firefox / iOS / not-yet-installable
@@ -102,7 +102,7 @@ function wireInstall() {
   const b = document.getElementById('installBtn');
   if (b) {
     b.addEventListener('click', installApp);
-    b.hidden = isStandalone();   // always visible & tappable until installed
+    // button is NEVER hidden — always visible & tappable (even inside the installed app)
   }
   const h = document.getElementById('installHelp');
   if (h) h.hidden = true;
@@ -121,7 +121,9 @@ function qrImg(url, size) {
 
 function wireQr(id, url, size) {
   const img = document.getElementById(id);
-  if (img && url) { img.src = qrImg(url, size); img.hidden = false; }
+  if (!img || !url) return;
+  img.src = (url.indexOf('local:') === 0) ? url.slice(6) : qrImg(url, size);
+  img.hidden = false;
 }
 
 if ('serviceWorker' in navigator) {
