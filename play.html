@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Playing — Bingo Buddy</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body data-theme="midnight">
+<canvas id="confetti"></canvas>
+<div class="app">
+  <div class="topbar">
+    <a class="backlink" href="index.html" data-i18n="backHome"></a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+  </div>
+
+  <!-- waiting -->
+  <div class="panel-box center" id="waitingView">
+    <h2 data-i18n="waitingHost"></h2>
+    <div class="bigcode" id="waitCode"></div>
+    <p class="hint" id="roomInfo" style="font-weight:800; color:var(--text);"></p>
+    <p class="hint" id="closedMsg" data-i18n="roomClosed" hidden style="color:#e74c3c; font-weight:800;"></p>
+    <div class="bigcode" id="countdown" style="font-size:30px;"></div>
+    <div id="payPanel" hidden style="display:flex; flex-direction:column; gap:10px; margin:10px 0;">
+      <p class="hint" id="paySend" style="font-weight:800; color:var(--text);"></p>
+      <p class="bigcode" id="payNums" style="font-size:20px; letter-spacing:1px;"></p>
+      <button class="btn" id="payBtn"></button>
+      <p class="hint" id="bonusNote"></p>
+    </div>
+    <p class="hint" data-i18n="lobbyHint"></p>
+  </div>
+
+  <!-- playing -->
+  <div id="playView" hidden>
+    <div class="caller">
+      <div class="ball idle" id="ball"><div class="letter" id="ballLetter">–</div><div class="num" id="ballNum">?</div></div>
+      <div class="caller-info">
+        <div class="label" data-i18n="currentNumber"></div>
+        <div class="current" id="currentText"></div>
+        <button class="btn ghost" id="voiceBtn" style="margin-top:8px;"></button>
+      </div>
+    </div>
+    <div class="hint" id="roomInfo2" style="font-weight:800;"></div>
+    <div class="history" id="history"></div>
+    <div class="switcher" id="switcher"></div>
+    <div class="card"><div class="grid" id="grid"></div></div>
+    <button class="bingo-btn" id="bingoBtn" data-i18n="bingo"></button>
+    <p class="msg" id="msg"></p>
+  </div>
+
+  <!-- result -->
+  <div class="panel-box center" id="resultView" hidden>
+    <h2 id="resultTitle"></h2>
+    <p id="resultPrize"></p>
+    <a class="btn" href="index.html" data-i18n="backHome"></a>
+  </div>
+
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script>
+  initI18n();
+  initTheme();
+
+  const q = new URLSearchParams(location.search);
+  const code = q.get('code'), pid = q.get('pid');
+  const $ = id => document.getElementById(id);
+  const COLORS = { B:'#e74c3c', I:'#f39c12', N:'#27ae60', G:'#2980b9', O:'#8e44ad' };
+  const LETTERS = ['B','I','N','G','O'];
+  let room = null, builtCount = 0;
+  let marks = [new Set([12]), new Set([12])];
+  let active = 0;
+  let voiceOn = true, lastCurrent = null;
+  function ensureMarks(n) { while (marks.length < n) marks.push(new Set([12])); }
+
+  function speakNum(n) {
+    if (!voiceOn) return;
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(LETTERS[Math.floor((n - 1) / 15)] + ' ' + n);
+      u.rate = 0.95;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  if (!code || !pid) location.href = 'index.html';
+  $('waitCode').textContent = code;
+  $('voiceBtn').textContent = t('voiceOn');
+  $('voiceBtn').classList.add('on');
+
+  window.onLangChange = () => { if (room && room.status === 'playing') renderCards(); };
+
+  async function poll() {
+    try {
+      const r = await fetch('/api/room?code=' + code + '&playerId=' + pid);
+      if (!r.ok) {
+        $('waitingView').hidden = false; $('playView').hidden = true; $('resultView').hidden = true;
+        $('closedMsg').hidden = false;
+        $('countdown').textContent = '';
+        return;
+      }
+      room = await r.json();
+      render(room);
+    } catch (e) {
+      const m = $('msg');
+      if (m && !$('playView').hidden) m.textContent = t('connLost');
+    }
+  }
+  setInterval(poll, 1000);
+  poll();
+
+  function render(room) {
+    if (room.name) {
+      const info = room.name + (room.hostName ? ' · ' + room.hostName : '');
+      $('roomInfo').textContent = info;
+    }
+    if (room.status === 'lobby') {
+      $('waitingView').hidden = false; $('playView').hidden = true; $('resultView').hidden = true;
+      const remain = Math.max(0, Math.ceil((room.startsAt - Date.now()) / 1000));
+      const mm = Math.floor(remain / 60), ss = String(remain % 60).padStart(2, '0');
+      $('countdown').textContent = remain > 0
+        ? t('startsIn').replace('{t}', mm + ':' + ss)
+        : (room.players.length >= 2 ? t('waitingHost') : t('needTwo'));
+      const panel = $('payPanel');
+      const you = room.you;
+      if (room.entryFee > 0 && you) {
+        panel.hidden = false;
+        if (you.paid) {
+          $('paySend').textContent = t('youPaid');
+          $('payNums').textContent = '';
+          $('payBtn').textContent = t('paidBadge');
+          $('payBtn').disabled = true;
+          $('payBtn').style.opacity = '.6';
+        } else if (you.claimed) {
+          $('paySend').textContent = t('pendingVerify');
+          $('payNums').textContent = '';
+          $('payBtn').textContent = t('payConfirm');
+          $('payBtn').disabled = true;
+          $('payBtn').style.opacity = '.6';
+        } else {
+          $('paySend').textContent = t('paySend').replace('{fee}', room.entryFee);
+          $('payNums').textContent = t('telebirrLabel') + ': ' + room.payment.telebirr + '   ·   ' + t('cbeLabel') + ': ' + room.payment.cbe;
+          $('payBtn').textContent = t('payConfirm');
+          $('payBtn').disabled = false;
+          $('payBtn').style.opacity = '1';
+        }
+        $('bonusNote').textContent = t('bonusNote');
+      } else if (room.tipEnabled && you && room.tipAmount > 0) {
+        // free game + optional support
+        panel.hidden = false;
+        $('paySend').textContent = t('optSupportSend').replace('{amt}', room.tipAmount);
+        $('payNums').textContent = t('telebirrLabel') + ': ' + room.payment.telebirr + '   ·   ' + t('cbeLabel') + ': ' + room.payment.cbe;
+        if (you.tipPaid) {
+          $('payBtn').textContent = t('tipThanks');
+          $('payBtn').disabled = true;
+          $('payBtn').style.opacity = '.6';
+        } else if (you.tipClaimed) {
+          $('payBtn').textContent = t('tipPending');
+          $('payBtn').disabled = true;
+          $('payBtn').style.opacity = '.6';
+        } else {
+          $('payBtn').textContent = t('tipConfirm').replace('{amt}', room.tipAmount);
+          $('payBtn').disabled = false;
+          $('payBtn').style.opacity = '1';
+        }
+        $('bonusNote').textContent = t('freeHint');
+      } else {
+        panel.hidden = true;
+      }
+      return;
+    }
+    $('payPanel').hidden = true;
+    $('closedMsg').hidden = true;
+    if (room.name) {
+      const info = room.name + (room.hostName ? ' · ' + room.hostName : '');
+      $('roomInfo2').textContent = info;
+    }
+    if (room.status === 'finished') {
+      showResult(room);
+      return;
+    }
+    // playing
+    $('waitingView').hidden = true; $('resultView').hidden = true; $('playView').hidden = false;
+
+    const you = room.you;
+    if (you && you.cards) {
+      if (you.cards.length !== builtCount) {
+        builtCount = you.cards.length;
+        ensureMarks(builtCount);
+        buildSwitcher(builtCount);
+      }
+    }
+    if (!you || !you.cards) return;
+
+    const cur = room.current;
+    if (cur) {
+      const L = LETTERS[Math.floor((cur - 1) / 15)];
+      $('ball').classList.remove('idle');
+      $('ballLetter').textContent = L;
+      $('ballLetter').style.color = COLORS[L];
+      $('ballNum').textContent = cur;
+      $('currentText').textContent = L + ' – ' + cur;
+      document.title = L + ' ' + cur + ' · Bingo';
+      if (cur !== lastCurrent) { lastCurrent = cur; speakNum(cur); }
+    }
+
+    const calledSet = new Set(room.called);
+    you.cards.forEach((card, i) => {
+      card.forEach((n, id) => { if (id !== 12 && calledSet.has(n)) marks[i].add(id); });
+    });
+
+    const hist = $('history');
+    hist.innerHTML = '';
+    room.called.slice(-6).reverse().forEach(n => {
+      const L = LETTERS[Math.floor((n - 1) / 15)];
+      const chip = document.createElement('div');
+      chip.className = 'chip';
+      chip.innerHTML = '<small style="color:' + COLORS[L] + '">' + L + '</small>' + n;
+      hist.appendChild(chip);
+    });
+
+    renderCards();
+  }
+
+  function buildSwitcher(n) {
+    const sw = $('switcher');
+    sw.innerHTML = '';
+    for (let i = 0; i < n; i++) {
+      const tab = document.createElement('button');
+      tab.className = 'tab' + (i === active ? ' on' : '');
+      tab.textContent = t('cards') + ' ' + (i + 1);
+      tab.addEventListener('click', () => { active = i; buildSwitcher(n); renderCards(); });
+      sw.appendChild(tab);
+    }
+  }
+
+  function renderCards() {
+    if (!room.you || !room.you.cards) return;
+    const card = room.you.cards[active];
+    const grid = $('grid');
+    grid.innerHTML = '';
+    LETTERS.forEach(L => {
+      const h = document.createElement('div');
+      h.className = 'cell head c' + L;
+      h.textContent = L;
+      grid.appendChild(h);
+    });
+    for (let r = 0; r < 5; r++) {
+      for (let c = 0; c < 5; c++) {
+        const id = c * 5 + r;
+        const d = document.createElement('div');
+        const free = id === 12;
+        d.className = 'cell' + (free ? ' free' : '') + (marks[active].has(id) && !free ? ' marked' : '');
+        d.textContent = free ? t('free') : card[id];
+        d.dataset.id = id;
+        if (!free) d.addEventListener('click', () => tapCell(id, d));
+        grid.appendChild(d);
+      }
+    }
+  }
+
+  function tapCell(id, el) {
+    const card = room.you.cards[active];
+    if (marks[active].has(id)) return;
+    if (room.called.includes(card[id])) {
+      marks[active].add(id);
+      renderCards();
+    } else {
+      el.classList.add('shake');
+      setTimeout(() => el.classList.remove('shake'), 320);
+    }
+  }
+
+  $('voiceBtn').addEventListener('click', () => {
+    voiceOn = !voiceOn;
+    if (!voiceOn) try { speechSynthesis.cancel(); } catch (e) {}
+    $('voiceBtn').textContent = voiceOn ? t('voiceOn') : t('voiceOff');
+    $('voiceBtn').classList.toggle('on', voiceOn);
+  });
+
+  $('payBtn').addEventListener('click', async () => {
+    try {
+      const path = (room && room.entryFee > 0) ? '/api/pay' : '/api/tip';
+      const r = await fetch(path, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, playerId: pid })
+      });
+      const data = await r.json();
+      if (data.ok) poll();
+    } catch (e) {}
+  });
+
+  $('bingoBtn').addEventListener('click', async () => {
+    if (!room || room.status !== 'playing') return;
+    const cells = [...marks[active]];
+    try {
+      const r = await fetch('/api/claim', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, playerId: pid, cardIndex: active, cells })
+      });
+      const data = await r.json();
+      if (data.ok) {
+        poll();
+      } else {
+        const b = $('bingoBtn');
+        b.classList.add('deny');
+        $('msg').textContent = t('notYet');
+        setTimeout(() => b.classList.remove('deny'), 320);
+      }
+    } catch (e) { $('msg').textContent = t('errGeneric'); }
+  });
+
+  function showResult(room) {
+    $('waitingView').hidden = true; $('playView').hidden = true; $('resultView').hidden = false;
+    const w = room.winner;
+    if (!w) return;
+    const prize = room.prizePool;
+    $('resultTitle').textContent = w.playerId === pid ? t('youWon') : t('winnerIs').replace('{name}', w.name);
+    $('resultPrize').textContent = prize > 0 ? t('prizeWord').replace('{prize}', prize) : '';
+    if (w.playerId === pid) confetti();
+  }
+
+  function confetti() {
+    const cv = $('confetti'), ctx = cv.getContext('2d');
+    cv.width = innerWidth; cv.height = innerHeight; cv.style.display = 'block';
+    const P = Array.from({ length: 120 }, () => ({
+      x: Math.random()*cv.width, y: -20 - Math.random()*cv.height*0.5,
+      w: 6+Math.random()*6, h: 8+Math.random()*8,
+      c: ['#fdbb2d','#e74c3c','#2ecc71','#2980b9','#8e44ad','#fff'][Math.floor(Math.random()*6)],
+      vy: 2+Math.random()*3, vx: -1.5+Math.random()*3, rot: Math.random()*Math.PI, vr: -0.1+Math.random()*0.2
+    }));
+    let frames = 0;
+    (function draw(){
+      ctx.clearRect(0,0,cv.width,cv.height);
+      P.forEach(p => { p.y+=p.vy; p.x+=p.vx; p.rot+=p.vr;
+        ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot);
+        ctx.fillStyle=p.c; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h); ctx.restore(); });
+      if (++frames < 240) requestAnimationFrame(draw); else cv.style.display = 'none';
+    })();
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Bingo Buddy — Solo</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body data-theme="midnight">
+<canvas id="confetti"></canvas>
+
+<div class="app">
+  <div class="topbar">
+    <a class="backlink" href="index.html" data-i18n="backHome"></a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+      <button id="howtoBtn" class="mini-btn" data-i18n="howToPlay"></button>
+    </div>
+  </div>
+
+  <header class="main">
+    <h1>BINGO <span>BUDDY</span></h1>
+    <div class="stats">
+      <div class="stat"><b id="statCalled">0</b><small data-i18n="called"></small></div>
+      <div class="stat"><b id="statTime">0:00</b><small data-i18n="time"></small></div>
+      <div class="stat"><b id="statWins">0</b><small data-i18n="wins"></small></div>
+    </div>
+  </header>
+
+  <div class="caller">
+    <div class="ball idle" id="ball"><div class="letter" id="ballLetter">–</div><div class="num" id="ballNum">?</div></div>
+    <div class="caller-info">
+      <div class="label" data-i18n="currentNumber"></div>
+      <div class="current" id="currentText"></div>
+      <button class="btn" id="callBtn"></button>
+      <div class="toggles">
+        <button class="btn ghost" id="autoBtn"></button>
+        <button class="btn ghost on" id="daubBtn"></button>
+        <button class="btn ghost on" id="voiceBtn"></button>
+        <button class="btn ghost on" id="soundBtn"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="history" id="history"></div>
+  <div class="switcher" id="switcher"></div>
+
+  <div class="card">
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <button class="bingo-btn" id="bingoBtn"></button>
+
+  <div class="pattern-bar">
+    <select id="pattern">
+      <option value="line" data-i18n="pat_line"></option>
+      <option value="two" data-i18n="pat_two"></option>
+      <option value="corners" data-i18n="pat_corners"></option>
+      <option value="diamond" data-i18n="pat_diamond"></option>
+      <option value="x" data-i18n="pat_x"></option>
+      <option value="full" data-i18n="pat_full"></option>
+    </select>
+    <div class="cards-picker">
+      <span data-i18n="cards"></span>
+      <button class="tab" data-n="1">1</button>
+      <button class="tab on" data-n="2">2</button>
+      <button class="tab" data-n="3">3</button>
+      <button class="tab" data-n="4">4</button>
+    </div>
+  </div>
+
+  <footer>
+    <button class="btn ghost" id="newBtn" style="flex:1"></button>
+  </footer>
+  <div class="msg" id="msg"></div>
+  <div class="hint" data-i18n="hint"></div>
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<!-- how to play -->
+<div class="overlay" id="howtoOverlay">
+  <h2 data-i18n="howtoTitle"></h2>
+  <div class="howto-body">
+    <p data-i18n="howto1"></p>
+    <p data-i18n="howto2"></p>
+    <p data-i18n="howto3"></p>
+    <p data-i18n="howto4"></p>
+    <p data-i18n="howto5"></p>
+    <p data-i18n="howto6"></p>
+  </div>
+  <button class="btn" id="howtoClose" style="max-width:260px">✕</button>
+</div>
+
+<!-- win -->
+<div class="overlay win" id="overlay">
+  <h2>🎉 BINGO!</h2>
+  <p id="winDetail"></p>
+  <button class="btn" id="playAgain" style="max-width:260px" data-i18n="newGame"></button>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script>
+const LETTERS = ['B','I','N','G','O'];
+const COLORS = { B:'#e74c3c', I:'#f39c12', N:'#27ae60', G:'#2980b9', O:'#8e44ad' };
+const RANGES = { B:[1,15], I:[16,30], N:[31,45], G:[46,60], O:[61,75] };
+const CORNERS = [0,4,20,24];
+const DIAMOND = [10,6,16,12,8,18,14];
+const XPAT = [0,6,12,18,24,4,8,16,20];
+const ALL = Array.from({ length: 25 }, (_, i) => i);
+
+let cards = [], marks = [], cardCount = 2, active = 0;
+let called = [], pool = [], gameOver = false;
+let autoTimer = null, startTime = null, timerInt = null, wins = 0;
+let soundOn = true, autoDaub = true, voiceOn = true;
+
+const $ = id => document.getElementById(id);
+const grid = $('grid'), historyEl = $('history');
+
+/* ---------- Audio ---------- */
+let actx = null;
+function beep(freq, dur = 0.12, type = 'sine', vol = 0.25, when = 0) {
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, actx.currentTime + when);
+    g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + when + dur);
+    o.connect(g).connect(actx.destination);
+    o.start(actx.currentTime + when); o.stop(actx.currentTime + when + dur + 0.02);
+  } catch (e) {}
+}
+const sfxPop  = () => { beep(520, .09, 'sine', .3); beep(780, .08, 'sine', .2, .05); };
+const sfxMark = () => beep(660, .07, 'triangle', .2);
+const sfxBad  = () => beep(180, .15, 'sawtooth', .15);
+const sfxWin  = () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .25, 'triangle', .3, i * .13));
+
+function speak(text) {
+  if (!voiceOn) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.95;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+/* ---------- helpers ---------- */
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function range(lo, hi) { return Array.from({ length: hi - lo + 1 }, (_, i) => lo + i); }
+
+/* ---------- cards ---------- */
+function buildCard() {
+  const c = [];
+  for (let col = 0; col < 5; col++) {
+    const [lo, hi] = RANGES[LETTERS[col]];
+    const nums = shuffle(range(lo, hi)).slice(0, 5);
+    for (let r = 0; r < 5; r++) c.push({ letter: LETTERS[col], num: nums[r], free: false, id: col * 5 + r });
+  }
+  c[12].free = true;
+  return c;
+}
+
+function newGame() {
+  cards = []; marks = []; active = 0;
+  called = []; pool = shuffle(range(1, 75)); gameOver = false;
+  for (let i = 0; i < cardCount; i++) { cards.push(buildCard()); marks.push(new Set([12])); }
+  historyEl.innerHTML = ''; $('msg').textContent = '';
+  $('ball').className = 'ball idle';
+  $('ballLetter').textContent = '–'; $('ballNum').textContent = '?';
+  $('currentText').textContent = t('tapToStart');
+  stopAuto(); stopTimer(); startTime = null;
+  $('statCalled').textContent = '0'; $('statTime').textContent = '0:00';
+  $('overlay').classList.remove('show');
+  render();
+}
+
+function render() {
+  grid.innerHTML = '';
+  LETTERS.forEach(L => {
+    const h = document.createElement('div');
+    h.className = 'cell head c' + L; h.textContent = L;
+    grid.appendChild(h);
+  });
+  for (let r = 0; r < 5; r++) {
+    for (let c = 0; c < 5; c++) {
+      const cell = cards[active][c * 5 + r];
+      const d = document.createElement('div');
+      d.className = 'cell' + (cell.free ? ' free' : '') + (marks[active].has(cell.id) && !cell.free ? ' marked' : '');
+      d.textContent = cell.free ? t('free') : cell.num;
+      d.dataset.id = cell.id;
+      if (!cell.free) d.addEventListener('click', () => tapCell(cell, d));
+      grid.appendChild(d);
+    }
+  }
+  renderSwitcher();
+}
+
+function renderSwitcher() {
+  const sw = $('switcher');
+  sw.innerHTML = '';
+  if (cards.length < 2) return;
+  cards.forEach((_, i) => {
+    const tab = document.createElement('button');
+    tab.className = 'tab' + (i === active ? ' on' : '');
+    tab.textContent = (i + 1);
+    tab.addEventListener('click', () => { active = i; render(); });
+    sw.appendChild(tab);
+  });
+}
+
+function tapCell(cell, el) {
+  if (gameOver) return;
+  if (marks[active].has(cell.id)) return;
+  if (called.includes(cell.num)) {
+    marks[active].add(cell.id); sfxMark(); render();
+    const res = evaluateWin();
+    if (res) onWin(res);
+  } else {
+    el.classList.add('shake'); sfxBad();
+    setTimeout(() => el.classList.remove('shake'), 320);
+  }
+}
+
+/* ---------- win detection ---------- */
+function evaluateWin() {
+  const pat = $('pattern').value;
+  for (let i = 0; i < cards.length; i++) {
+    const has = id => id === 12 || marks[i].has(id);
+    const lines = [];
+    for (let r = 0; r < 5; r++) lines.push([r, 5 + r, 10 + r, 15 + r, 20 + r]);
+    for (let c = 0; c < 5; c++) lines.push([5 * c, 5 * c + 1, 5 * c + 2, 5 * c + 3, 5 * c + 4]);
+    lines.push([0, 6, 12, 18, 24], [4, 8, 12, 16, 20]);
+    const done = lines.filter(ln => ln.every(has));
+    if (pat === 'line' && done.length) return { i, cells: done[0] };
+    if (pat === 'two' && done.length >= 2) return { i, cells: [...done[0], ...done[1]] };
+    if (pat === 'corners' && CORNERS.every(has)) return { i, cells: CORNERS };
+    if (pat === 'diamond' && DIAMOND.every(has)) return { i, cells: DIAMOND };
+    if (pat === 'x' && XPAT.every(has)) return { i, cells: XPAT };
+    if (pat === 'full' && ALL.every(has)) return { i, cells: ALL };
+  }
+  return null;
+}
+
+function onWin(res) {
+  gameOver = true;
+  active = res.i;
+  render();
+  stopAuto(); stopTimer();
+  wins++; $('statWins').textContent = wins;
+  document.querySelectorAll('.cell').forEach(el => {
+    if (res.cells.includes(+el.dataset.id)) el.classList.add('win');
+  });
+  const secs = Math.round((Date.now() - startTime) / 1000);
+  const names = { line: t('winLine'), two: t('winTwo'), corners: t('winCorners'), diamond: t('winDiamond'), x: t('winX'), full: t('winFull') };
+  $('winDetail').textContent = names[$('pattern').value] +
+    (cards.length > 1 ? t('onCard') + (res.i + 1) : '') +
+    ' · ' + called.length + t('callsWord') + Math.floor(secs / 60) + 'm ' + (secs % 60) + 's';
+  setTimeout(() => { $('overlay').classList.add('show'); sfxWin(); confetti(); }, 450);
+}
+
+/* ---------- calling ---------- */
+function callNumber() {
+  if (gameOver) return;
+  if (pool.length === 0) { stopAuto(); $('msg').textContent = t('deckEmpty'); return; }
+  if (!startTime) { startTime = Date.now(); startTimer(); }
+  const n = pool.pop();
+  called.push(n);
+  const L = LETTERS[Math.floor((n - 1) / 15)];
+  const ball = $('ball');
+  ball.classList.remove('idle');
+  $('ballLetter').textContent = L;
+  $('ballLetter').style.color = COLORS[L];
+  $('ballNum').textContent = n;
+  $('currentText').textContent = L + ' – ' + n;
+  ball.style.transform = 'scale(1.12)';
+  setTimeout(() => ball.style.transform = '', 150);
+  sfxPop();
+  speak(L + ' ' + n);
+  $('statCalled').textContent = called.length;
+  $('msg').textContent = '';
+
+  const chip = document.createElement('div');
+  chip.className = 'chip';
+  chip.innerHTML = '<small style="color:' + COLORS[L] + '">' + L + '</small>' + n;
+  historyEl.prepend(chip);
+  while (historyEl.children.length > 6) historyEl.lastChild.remove();
+
+  if (autoDaub) {
+    cards.forEach((c, i) => c.forEach(cell => { if (cell.num === n) marks[i].add(cell.id); }));
+    render();
+    const res = evaluateWin();
+    if (res) onWin(res);
+  }
+}
+
+/* ---------- timer ---------- */
+function startTimer() {
+  timerInt = setInterval(() => {
+    const s = Math.floor((Date.now() - startTime) / 1000);
+    $('statTime').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+  }, 500);
+}
+function stopTimer() { clearInterval(timerInt); timerInt = null; }
+
+/* ---------- auto ---------- */
+function stopAuto() { clearInterval(autoTimer); autoTimer = null; $('autoBtn').textContent = t('autoOff'); $('autoBtn').classList.remove('on'); }
+$('autoBtn').addEventListener('click', () => {
+  if (autoTimer) { stopAuto(); return; }
+  $('autoBtn').textContent = t('autoOn'); $('autoBtn').classList.add('on');
+  callNumber();
+  autoTimer = setInterval(callNumber, 2500);
+});
+
+$('daubBtn').addEventListener('click', () => {
+  autoDaub = !autoDaub;
+  $('daubBtn').textContent = autoDaub ? t('daubOn') : t('daubOff');
+  $('daubBtn').classList.toggle('on', autoDaub);
+});
+$('voiceBtn').addEventListener('click', () => {
+  voiceOn = !voiceOn;
+  if (!voiceOn) try { speechSynthesis.cancel(); } catch (e) {}
+  $('voiceBtn').textContent = voiceOn ? t('voiceOn') : t('voiceOff');
+  $('voiceBtn').classList.toggle('on', voiceOn);
+});
+$('soundBtn').addEventListener('click', () => {
+  soundOn = !soundOn;
+  $('soundBtn').textContent = soundOn ? t('soundOn') : t('soundMuted');
+  $('soundBtn').classList.toggle('on', soundOn);
+});
+$('callBtn').addEventListener('click', callNumber);
+$('newBtn').addEventListener('click', newGame);
+$('playAgain').addEventListener('click', newGame);
+$('bingoBtn').addEventListener('click', () => {
+  if (gameOver) return;
+  const res = evaluateWin();
+  if (res) { onWin(res); return; }
+  const b = $('bingoBtn');
+  b.classList.add('deny'); sfxBad();
+  $('msg').textContent = t('notYet');
+  setTimeout(() => b.classList.remove('deny'), 320);
+});
+document.querySelectorAll('.cards-picker .tab').forEach(tb => {
+  tb.addEventListener('click', () => {
+    cardCount = +tb.dataset.n;
+    document.querySelectorAll('.cards-picker .tab').forEach(x => x.classList.toggle('on', x === tb));
+    newGame();
+  });
+});
+
+/* ---------- language refresh ---------- */
+window.onLangChange = () => {
+  $('callBtn').textContent = t('callNumber');
+  $('autoBtn').textContent = autoTimer ? t('autoOn') : t('autoOff');
+  $('daubBtn').textContent = autoDaub ? t('daubOn') : t('daubOff');
+  $('voiceBtn').textContent = voiceOn ? t('voiceOn') : t('voiceOff');
+  $('soundBtn').textContent = soundOn ? t('soundOn') : t('soundMuted');
+  $('newBtn').textContent = t('newGame');
+  $('bingoBtn').textContent = t('bingo');
+  $('playAgain').textContent = t('newGame');
+  if (!startTime) $('currentText').textContent = t('tapToStart');
+  render();
+};
+
+/* ---------- overlays ---------- */
+const howto = $('howtoOverlay');
+$('howtoBtn').addEventListener('click', () => howto.classList.add('show'));
+$('howtoClose').addEventListener('click', () => howto.classList.remove('show'));
+howto.addEventListener('click', e => { if (e.target === howto) howto.classList.remove('show'); });
+
+/* ---------- confetti ---------- */
+function confetti() {
+  const cv = $('confetti'), ctx = cv.getContext('2d');
+  cv.width = innerWidth; cv.height = innerHeight; cv.style.display = 'block';
+  const P = Array.from({ length: 140 }, () => ({
+    x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * 0.5,
+    w: 6 + Math.random() * 6, h: 8 + Math.random() * 8,
+    c: ['#fdbb2d', '#e74c3c', '#2ecc71', '#2980b9', '#8e44ad', '#fff'][Math.floor(Math.random() * 6)],
+    vy: 2 + Math.random() * 3, vx: -1.5 + Math.random() * 3, rot: Math.random() * Math.PI, vr: -0.1 + Math.random() * 0.2
+  }));
+  let frames = 0;
+  (function draw() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    P.forEach(p => {
+      p.y += p.vy; p.x += p.vx; p.rot += p.vr;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.c; ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); ctx.restore();
+    });
+    if (++frames < 260) requestAnimationFrame(draw); else cv.style.display = 'none';
+  })();
+}
+
+/* ---------- init ---------- */
+initI18n();
+initTheme();
+$('callBtn').textContent = t('callNumber');
+$('autoBtn').textContent = t('autoOff');
+$('daubBtn').textContent = t('daubOn');
+$('voiceBtn').textContent = t('voiceOn');
+$('soundBtn').textContent = t('soundOn');
+$('newBtn').textContent = t('newGame');
+$('bingoBtn').textContent = t('bingo');
+$('playAgain').textContent = t('newGame');
+newGame();
+</script>
+</body>
+</html>

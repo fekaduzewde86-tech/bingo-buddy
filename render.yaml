@@ -1,0 +1,13 @@
+# Render.com free hosting blueprint — Bingo Buddy
+# Deploy: dashboard.render.com -> New -> Blueprint -> connect your GitHub repo -> Apply
+services:
+  - type: web
+    name: bingo-buddy
+    env: node
+    plan: free
+    buildCommand: echo "no build needed"
+    startCommand: node server.js
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production

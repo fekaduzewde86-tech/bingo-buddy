@@ -1,0 +1,13 @@
+{
+  "name": "bingo-buddy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mobile bingo: solo practice + hosted multiplayer rooms with manual payment verification.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

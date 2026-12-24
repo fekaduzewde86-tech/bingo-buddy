@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Bingo Buddy</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="topbar">
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+  </div>
+
+  <div class="hero">
+    <div class="logo">BINGO <span>BUDDY</span></div>
+    <p class="tagline" data-i18n="tagline"></p>
+  </div>
+
+  <div class="menu">
+    <button class="menu-btn" id="installBtn" hidden data-i18n="installApp"></button>
+    <a class="menu-btn primary" href="solo.html" data-i18n="playSolo"></a>
+    <a class="menu-btn" href="host.html" data-i18n="hostGame"></a>
+    <a class="menu-btn" href="join.html" data-i18n="joinGame"></a>
+    <button class="menu-btn" id="howtoBtn" data-i18n="howToPlay"></button>
+  </div>
+
+  <p class="hint" id="installHelp" hidden></p>
+
+  <div class="qrbox">
+    <img id="appQr" class="qr" alt="QR" hidden>
+    <p class="hint" data-i18n="scanToOpen"></p>
+  </div>
+
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<div class="overlay" id="howtoOverlay">
+  <h2 data-i18n="howtoTitle"></h2>
+  <div class="howto-body">
+    <p data-i18n="howto1"></p>
+    <p data-i18n="howto2"></p>
+    <p data-i18n="howto3"></p>
+    <p data-i18n="howto4"></p>
+    <p data-i18n="howto5"></p>
+    <p data-i18n="howto6"></p>
+  </div>
+  <button class="btn" id="howtoClose" style="max-width:260px">✕</button>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script>
+  initI18n();
+  initTheme();
+  wireInstall();
+  wireQr('appQr', location.origin + '/join.html', 220);
+  const ov = document.getElementById('howtoOverlay');
+  document.getElementById('howtoBtn').addEventListener('click', () => ov.classList.add('show'));
+  document.getElementById('howtoClose').addEventListener('click', () => ov.classList.remove('show'));
+  ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('show'); });
+</script>
+</body>
+</html>
