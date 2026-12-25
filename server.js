@@ -45,17 +45,21 @@ function genCode() {
   return s;
 }
 
-function createRoom({ pattern = 'line', entryFee = 20, prizeShare = 80, tipEnabled = true, tipAmount = 2, name = '', hostName = '', waitSec = 60 } = {}) {
+function createRoom({ pattern = 'line', entryFee = 20, prizeShare = 0, tipEnabled = true, tipAmount = 2, name = '', hostName = '', waitSec = 60, game = 'bingo', mode = 'falling', target = 0 } = {}) {
   let code;
   do { code = genCode(); } while (rooms.has(code));
   const room = {
     code, hostKey: key(), pattern, payment: PAYMENT,
+    game: game === 'block' ? 'block' : 'bingo',
+    mode: mode === 'classic' ? 'classic' : 'falling',
+    target: Math.min(50000, Math.max(500, +target || 10000)),
+    playStartedAt: 0,
     name: String(name).trim().slice(0, 40),
     hostName: String(hostName).trim().slice(0, 20),
     waitSec: Math.max(0, +waitSec || 0),
     startsAt: Date.now() + Math.max(0, +waitSec || 0) * 1000,
     entryFee: Math.max(0, +entryFee || 0),
-    prizeShare: Math.min(100, Math.max(10, +prizeShare || 80)),
+    prizeShare: Math.min(100, Math.max(10, +prizeShare || (game === 'block' ? 50 : 80))), // bingo: winner 80% (host 20%) | block: winner 50% (host 50%)
     tipEnabled: tipEnabled !== false,
     tipAmount: Math.max(0, +tipAmount || 0),
     players: [], deck: shuffle(Array.from({ length: 75 }, (_, i) => i + 1)),
@@ -68,13 +72,13 @@ function createRoom({ pattern = 'line', entryFee = 20, prizeShare = 80, tipEnabl
 function publicRoom(room, playerId) {
   const base = {
     code: room.code, name: room.name, hostName: room.hostName,
-    pattern: room.pattern,
+    pattern: room.pattern, game: room.game || 'bingo', mode: room.mode || 'falling', target: room.target || 0,
     entryFee: room.entryFee, prizeShare: room.prizeShare,
     status: room.status, called: room.called,
     current: room.called.length ? room.called[room.called.length - 1] : null,
     players: room.players.map(p => ({
       id: p.id, name: p.name,
-      paid: !!p.paid, claimed: !!p.claimed,
+      paid: !!p.paid, claimed: !!p.claimed, score: p.score || 0, lines: p.lines || 0, finished: !!p.finished,
       tipPaid: !!p.tipPaid, tipClaimed: !!p.tipClaimed
     })),
     winner: room.winner,
@@ -90,7 +94,7 @@ function publicRoom(room, playerId) {
     const p = room.players.find(x => x.id === playerId);
     if (p) base.you = {
       id: p.id, name: p.name, cards: p.cards,
-      paid: !!p.paid, claimed: !!p.claimed,
+      paid: !!p.paid, claimed: !!p.claimed, score: p.score || 0, lines: p.lines || 0, finished: !!p.finished,
       tipPaid: !!p.tipPaid, tipClaimed: !!p.tipClaimed
     };
   }
@@ -136,6 +140,28 @@ function claim(room, player, cardIndex, cells) {
   return { ok: true, winner: room.winner };
 }
 
+/* ---------- room start (bingo cards or block scores) ---------- */
+function startRoom(room) {
+  room.winner = null; room.status = 'playing'; room.playStartedAt = Date.now();
+  if (room.game === 'block') {
+    room.players.forEach(pl => { pl.cards = null; pl.score = 0; pl.lines = 0; pl.finished = false; pl.finishedAt = 0; });
+    return;
+  }
+  room.deck = shuffle(Array.from({ length: 75 }, (_, i) => i + 1));
+  room.called = [];
+  room.players.forEach(pl => {
+    pl.cards = [buildCard(), buildCard()];
+    if (pl.paid) pl.cards.push(buildCard());   // paid bingo players get a bonus card
+  });
+}
+function blockWinner(room, reason) {
+  const scored = room.players.filter(p => (p.score || 0) > 0);
+  if (!scored.length) return null;
+  scored.sort((a, b) => (b.score - a.score) || ((a.finishedAt || Infinity) - (b.finishedAt || Infinity)));
+  const w = scored[0];
+  return { playerId: w.id, name: w.name, score: w.score, lines: w.lines || 0, at: Date.now(), reason };
+}
+
 /* ---------- HTTP plumbing ---------- */
 function send(res, code, obj) {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -170,7 +196,7 @@ async function apiGet(u, res) {
       .map(r => {
         const money = r.players.reduce((s, p) => s + (p.paid ? r.entryFee : 0) + (p.tipPaid ? r.tipAmount : 0), 0);
         return {
-          code: r.code, name: r.name, hostName: r.hostName, pattern: r.pattern,
+          code: r.code, name: r.name, hostName: r.hostName, pattern: r.pattern, game: r.game || 'bingo', mode: r.mode || 'falling', target: r.target || 0,
           entryFee: r.entryFee, tipEnabled: r.tipEnabled, tipAmount: r.tipAmount,
           players: r.players.length, status: r.status, startsAt: r.startsAt,
           prizePool: Math.round(money * r.prizeShare / 100)
@@ -208,7 +234,7 @@ async function apiPost(u, req, res) {
     const name = (body.name || '').trim().slice(0, 20);
     if (!name) return send(res, 400, { error: 'name-required' });
     if (room.status !== 'lobby') return send(res, 400, { error: 'already-started' });
-    const player = { id: key().slice(0, 10), name, cards: null, paid: false, claimed: false, tipPaid: false, tipClaimed: false };
+    const player = { id: key().slice(0, 10), name, cards: null, paid: false, claimed: false, tipPaid: false, tipClaimed: false, score: 0, lines: 0, finished: false, finishedAt: 0 };
     room.players.push(player);
     return send(res, 200, { playerId: player.id, room: publicRoom(room, player.id) });
   }
@@ -216,13 +242,7 @@ async function apiPost(u, req, res) {
     if (room.hostKey !== body.hostKey) return send(res, 403, { error: 'bad-host' });
     if (room.players.length < 2) return send(res, 400, { error: 'need-two-players' });
     if (Date.now() < room.startsAt) return send(res, 400, { error: 'wait-countdown' });
-    room.deck = shuffle(Array.from({ length: 75 }, (_, i) => i + 1));
-    room.called = []; room.winner = null; room.status = 'playing';
-    room.players.forEach(pl => {
-      // paid players get a bonus card
-      pl.cards = [buildCard(), buildCard()];
-      if (pl.paid) pl.cards.push(buildCard());
-    });
+    startRoom(room);
     return send(res, 200, { ok: true });
   }
   if (p === '/api/call') {
@@ -271,6 +291,36 @@ async function apiPost(u, req, res) {
     player.tipPaid = !!body.paid;
     return send(res, 200, { ok: true, tipPaid: player.tipPaid });
   }
+  if (p === '/api/block-score') {
+    if (room.game !== 'block') return send(res, 400, { error: 'not-block' });
+    if (room.status !== 'playing' || room.winner) return send(res, 400, { error: 'not-playing' });
+    const player = room.players.find(x => x.id === body.playerId);
+    if (!player) return send(res, 404, { error: 'player-not-found' });
+    const elapsed = Math.max(0, (Date.now() - (room.playStartedAt || Date.now())) / 1000);
+    const cap = 500 + elapsed * (room.mode === 'classic' ? 120 : 250); // generous anti-cheat ceiling; host still verifies winner payout manually
+    let score = Math.floor(+body.score || 0);
+    if (score < 0) score = 0;
+    if (score > cap) score = Math.floor(cap);
+    if (score > (player.score || 0)) player.score = score;
+    player.lines = Math.max(player.lines || 0, Math.floor(+body.lines || 0));
+    if (body.finished) { player.finished = true; player.finishedAt = Date.now(); }
+    if (player.score >= (room.target || 10000)) {
+      room.status = 'finished';
+      room.winner = { playerId: player.id, name: player.name, score: player.score, lines: player.lines, at: Date.now(), reason: 'target' };
+    } else if (room.players.length && room.players.every(x => x.finished)) {
+      room.status = 'finished';
+      room.winner = blockWinner(room, 'best-score');
+    }
+    return send(res, 200, { ok: true, score: player.score, winner: room.winner });
+  }
+  if (p === '/api/block-finish') {
+    if (room.hostKey !== body.hostKey) return send(res, 403, { error: 'bad-host' });
+    if (room.game !== 'block') return send(res, 400, { error: 'not-block' });
+    if (room.status !== 'playing') return send(res, 400, { error: 'not-playing' });
+    room.status = 'finished';
+    room.winner = blockWinner(room, 'host-ended');
+    return send(res, 200, { ok: true, winner: room.winner });
+  }
   if (p === '/api/close') {
     if (room.hostKey !== body.hostKey) return send(res, 403, { error: 'bad-host' });
     rooms.delete(room.code);
@@ -280,7 +330,7 @@ async function apiPost(u, req, res) {
     if (room.hostKey !== body.hostKey) return send(res, 403, { error: 'bad-host' });
     room.status = 'lobby'; room.called = []; room.winner = null;
     room.deck = shuffle(Array.from({ length: 75 }, (_, i) => i + 1));
-    room.players.forEach(pl => { pl.cards = null; pl.paid = false; pl.claimed = false; pl.tipPaid = false; pl.tipClaimed = false; });
+    room.players.forEach(pl => { pl.cards = null; pl.paid = false; pl.claimed = false; pl.tipPaid = false; pl.tipClaimed = false; pl.score = 0; pl.lines = 0; pl.finished = false; pl.finishedAt = 0; });
     return send(res, 200, { ok: true });
   }
   send(res, 404, { error: 'unknown' });
@@ -298,12 +348,7 @@ setInterval(() => {
   const now = Date.now();
   for (const room of rooms.values()) {
     if (room.status === 'lobby' && room.players.length >= 2 && now >= room.startsAt) {
-      room.deck = shuffle(Array.from({ length: 75 }, (_, i) => i + 1));
-      room.called = []; room.winner = null; room.status = 'playing';
-      room.players.forEach(pl => {
-        pl.cards = [buildCard(), buildCard()];
-        if (pl.paid) pl.cards.push(buildCard());
-      });
+      startRoom(room);
     }
   }
 }, 1000);
