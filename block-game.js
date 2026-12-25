@@ -53,7 +53,7 @@
   function Falling(canvas, opts) {
     this.cv = canvas; this.ctx = canvas.getContext('2d');
     this.W = 10; this.H = 20; this.cell = canvas.width / this.W;
-    this.target = (opts && opts.target) || 70;
+    this.target = (opts && opts.target) || 50;
     this.onScore = (opts && opts.onScore) || function () {};
     this.onEnd = (opts && opts.onEnd) || function () {};
     this.nextCv = opts && opts.nextCanvas;
@@ -109,7 +109,7 @@
     return false;
   };
   Falling.prototype.level = function () { return Math.floor(this.lines / 6); };
-  Falling.prototype.dropMs = function () { return Math.max(70, 430 - this.level() * 35); }; // fast from the start — 70 lines is a real endurance challenge
+  Falling.prototype.dropMs = function () { return Math.max(70, 430 - this.level() * 35); }; // fast from the start — 50 lines is a real challenge
   Falling.prototype.start = function () {
     if (this.running) return;
     this.running = true;
@@ -252,7 +252,7 @@
     this.cv = canvas; this.ctx = canvas.getContext('2d');
     this.trayEl = trayEl;
     this.N = 8; this.cell = canvas.width / this.N;
-    this.target = (opts && opts.target) || 70;
+    this.target = (opts && opts.target) || 50;
     this.onScore = (opts && opts.onScore) || function () {};
     this.onEnd = (opts && opts.onEnd) || function () {};
     this.reset();

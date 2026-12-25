@@ -116,7 +116,7 @@ function createRoom({ pattern = 'line', entryFee = 20, prizeShare = 0, tipEnable
     code, hostKey: key(), pattern, payment: PAYMENT,
     game: game === 'block' ? 'block' : 'bingo',
     mode: mode === 'classic' ? 'classic' : 'falling',
-    target: Math.min(50000, Math.max(10, +target || (game === 'block' ? 70 : 10000))),
+    target: Math.min(50000, Math.max(10, +target || (game === 'block' ? 50 : 10000))),
     playStartedAt: 0,
     name: String(name).trim().slice(0, 40),
     hostName: String(hostName).trim().slice(0, 20),
@@ -498,7 +498,7 @@ async function apiPost(u, req, res) {
     if (score > (player.score || 0)) player.score = score;
     player.lines = Math.max(player.lines || 0, Math.floor(+body.lines || 0));
     if (body.finished) { player.finished = true; player.finishedAt = Date.now(); }
-    if (player.score >= (room.target || 70)) {
+    if (player.score >= (room.target || 50)) {
       room.status = 'finished';
       room.winner = { playerId: player.id, name: player.name, score: player.score, lines: player.lines, at: Date.now(), reason: 'target' };
       creditPrize(room);

@@ -17,8 +17,8 @@
     <div class="bb-appbar">
       <a class="bb-iconbtn" href="index.html">🏠</a>
       <select id="modeSel" class="bb-title">
-        <option value="falling" data-i18n="bbFallingMode">🧱 Falling (70) ▾</option>
-        <option value="classic" data-i18n="bbClassicMode">🧩 Classic 8×8 (70) ▾</option>
+        <option value="falling" data-i18n="bbFallingMode">🧱 Falling (50) ▾</option>
+        <option value="classic" data-i18n="bbClassicMode">🧩 Classic 8×8 (50) ▾</option>
       </select>
       <button class="bb-iconbtn" id="gearBtn">⚙️</button>
       <select id="themeSel" class="mini-select" style="display:none">
@@ -30,7 +30,7 @@
 
     <div class="bb-row">
       <a class="bb-pill" href="block.html" data-i18n="bbMenu">← Menu</a>
-      <button class="bb-pill grow" id="modeToggle">⇄ 🧩 Classic 8×8 (70)</button>
+      <button class="bb-pill grow" id="modeToggle">⇄ 🧩 Classic 8×8 (50)</button>
       <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
       <button class="bb-pill" id="langBtn" data-i18n="langBtn">አማርኛ</button>
       <button class="bb-iconbtn" id="pauseBtn" style="width:42px;height:42px;">⏸</button>
@@ -40,7 +40,7 @@
       <div class="num"><span class="crown">👑</span><span id="scoreVal">0</span></div>
       <div class="bb-goal">
         <div class="lab"><span data-i18n="goalWord">Goal</span> · Lv.<span id="lvVal">1</span></div>
-        <div class="val" id="goalVal">70</div>
+        <div class="val" id="goalVal">50</div>
       </div>
     </div>
 
@@ -117,7 +117,7 @@
     $('bar3Fill').style.width = Math.min(100, lv * 12) + '%';
     $('bar3Num').textContent = lv;
   }
-  function onScore(score, lines, finished, reached, st) { setStats(score, lines, 70, st); }
+  function onScore(score, lines, finished, reached, st) { setStats(score, lines, 50, st); }
   function onEnd(reached, score, lines) {
     $('endTitle').textContent = reached ? t('youReached') : ('🏁 ' + t('gameOverWord'));
     $('endText').textContent = t('finalScore') + ': ' + fmt(score) + ' · ' + t('linesWord') + ': ' + fmt(lines);
@@ -143,11 +143,11 @@
     $('fallWrap').hidden = m !== 'falling';
     $('classicWrap').hidden = m !== 'classic';
     if (m === 'falling') {
-      game = new BlockFall($('board'), { target: 70, onScore, onEnd, nextCanvas: $('nextCv') });
+      game = new BlockFall($('board'), { target: 50, onScore, onEnd, nextCanvas: $('nextCv') });
     } else {
-      game = new BlockClassic($('board8'), $('tray'), { target: 70, onScore, onEnd });
+      game = new BlockClassic($('board8'), $('tray'), { target: 50, onScore, onEnd });
     }
-    setStats(0, 0, 70);
+    setStats(0, 0, 50);
     game.start();
   }
   $('modeSel').addEventListener('change', e => startGame(e.target.value));

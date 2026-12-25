@@ -101,7 +101,7 @@
 
   function fillTargets() {
     const mode = $('modeSel').value;
-    const opts = mode === 'classic' ? [70, 30, 50] : [70, 30, 50];
+    const opts = mode === 'classic' ? [50, 20, 30] : [50, 20, 30];
     $('targetSel').innerHTML = opts.map(v => '<option value="' + v + '">' + fmt(v) + ' pts</option>').join('');
   }
   $('modeSel').addEventListener('change', fillTargets);
