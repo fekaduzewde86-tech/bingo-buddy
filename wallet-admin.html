@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Verify Deposits — Host</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="topbar">
+    <a class="backlink" href="wallet.html" data-i18n="walletWord"></a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+  </div>
+
+  <div class="panel-box">
+    <h3 data-i18n="hostVerifyDeposits"></h3>
+    <label><span>Admin Key</span><input id="adminKey" type="password" placeholder="••••••••"></label>
+    <button class="btn" id="loadBtn">Load</button>
+    <p class="hint" style="margin-top:8px;">Only the host/verifier should open this page. Check the money really arrived in Telebirr/CBE before tapping ✓.</p>
+    <p class="msg" id="msg" style="color:#e74c3c;"></p>
+  </div>
+
+  <div class="panel-box">
+    <h3>⚡ Auto-verify by SMS</h3>
+    <p class="hint">Paste the Telebirr/CBE payment SMS here — the system matches amount + transaction code and credits by itself.</p>
+    <textarea id="smsText" rows="4" style="width:100%;padding:10px;border-radius:10px;background:var(--input-bg);color:var(--text);border:1px solid var(--panel-border);font-family:inherit;" placeholder="You have received ETB 50.00 ... Ref: FT..."></textarea>
+    <button class="btn" id="autoBtn">⚡ Auto-match & Credit</button>
+    <p class="msg" id="autoMsg" style="font-weight:800;"></p>
+  </div>
+
+  <div class="panel-box" id="listPanel" hidden>
+    <h3>⏳ Pending</h3>
+    <ul class="plist" id="pendingList"></ul>
+    <h3 style="margin-top:12px;">Recent</h3>
+    <ul class="plist" id="recentList"></ul>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  const key = () => $('adminKey').value.trim() || sessionStorage.getItem('bb-admin') || '';
+
+  async function load() {
+    $('msg').textContent = '';
+    try {
+      const r = await fetch('/api/deposits?adminKey=' + encodeURIComponent(key()));
+      if (!r.ok) { $('msg').textContent = 'Wrong Admin Key'; return; }
+      sessionStorage.setItem('bb-admin', key());
+      const d = await r.json();
+      $('listPanel').hidden = false;
+      const row = x => '<li>' + bbEsc(x.userName) + ' · ' + bbEsc(x.phone) + ' · <b>' + x.amount + ' Birr</b> · ' + x.status + (x.ref ? ' · ' + bbEsc(x.ref) : '') + (x.mismatch ? ' <b style="color:#e74c3c;">⚠️ mismatch</b>' : '') + (x.img ? '<br><img src="' + x.img + '" style="max-width:100%;border-radius:8px;margin-top:6px;">' : '') +
+        (x.status === 'pending' ? ' <button class="verify-btn" data-id="' + x.id + '" data-ok="1">✓ Credit</button> <button class="verify-btn" data-id="' + x.id + '" data-ok="0">✗ Reject</button>' : '') + '</li>';
+      $('pendingList').innerHTML = d.deposits.filter(x => x.status === 'pending').map(row).join('') || '<li>—</li>';
+      $('recentList').innerHTML = d.deposits.filter(x => x.status !== 'pending').map(row).join('') || '<li>—</li>';
+    } catch (e) { $('msg').textContent = t('errGeneric'); }
+  }
+  $('loadBtn').addEventListener('click', load);
+  $('adminKey').value = sessionStorage.getItem('bb-admin') || '';
+  if (key()) load();
+
+  $('autoBtn').addEventListener('click', async () => {
+    $('autoMsg').style.color = '';
+    $('autoMsg').textContent = '';
+    try {
+      const r = await fetch('/api/auto-match', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminKey: key(), text: $('smsText').value }) });
+      const d = await r.json();
+      if (d.matched) { $('autoMsg').style.color = '#27ae60'; $('autoMsg').textContent = '✅ Credited ' + d.deposit.amount + ' Birr to ' + d.userName; $('smsText').value=''; load(); }
+      else { $('autoMsg').style.color = '#e74c3c'; $('autoMsg').textContent = 'No match (' + (d.reason || '') + ') — parsed: ' + (d.parsed ? (d.parsed.amount || '?') + ' Birr · ' + (d.parsed.ref || 'no-code') : ''); }
+    } catch (e) { $('autoMsg').textContent = t('errGeneric'); }
+  });
+  $('listPanel').addEventListener('click', async e => {
+    const b = e.target.closest('.verify-btn');
+    if (!b) return;
+    await fetch('/api/deposit-verify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminKey: key(), id: b.dataset.id, approve: b.dataset.ok === '1' })
+    });
+    load();
+  });
+</script>
+</body>
+</html>

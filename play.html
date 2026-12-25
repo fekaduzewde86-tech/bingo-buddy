@@ -38,7 +38,11 @@
     <div id="payPanel" hidden style="display:flex; flex-direction:column; gap:10px; margin:10px 0;">
       <p class="hint" id="paySend" style="font-weight:800; color:var(--text);"></p>
       <p class="bigcode" id="payNums" style="font-size:20px; letter-spacing:1px;"></p>
+      <input id="payRef" type="text" placeholder="Transaction code (Telebirr/CBE receipt)" style="text-transform:uppercase;">
+      <input id="payImgFile" type="file" accept="image/*">
+      <p class="hint" id="ocrMsg"></p>
       <button class="btn" id="payBtn"></button>
+      <button class="btn ghost" id="walletPayBtn" data-i18n="payWithBalance" hidden></button>
       <p class="hint" id="bonusNote"></p>
     </div>
     <p class="hint" data-i18n="lobbyHint"></p>
@@ -75,6 +79,7 @@
 <script src="app.js"></script>
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
+<script src="wallet-ui.js"></script>
 <script>
   initI18n();
   initTheme();
@@ -125,6 +130,8 @@
   }
   setInterval(poll, 1000);
   poll();
+  bbWalletPay('walletPayBtn', () => ({ code, playerId: pid }), () => poll());
+  bbBindReceipt('payImgFile', { refEl: 'payRef', msgEl: 'ocrMsg', imgKey: '__payImg', ocrKey: '__payOcr' });
 
   function render(room) {
     if (room.name) {
@@ -300,7 +307,7 @@
       const path = (room && room.entryFee > 0) ? '/api/pay' : '/api/tip';
       const r = await fetch(path, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, playerId: pid })
+        body: JSON.stringify({ code, playerId: pid, ref: ($('payRef') ? $('payRef').value.trim() : ''), img: window.__payImg || '', ocr: window.__payOcr || '' })
       });
       const data = await r.json();
       if (data.ok) poll();

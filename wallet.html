@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>My Wallet — Bingo Buddy</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="topbar">
+    <a class="backlink" href="index.html" data-i18n="backHome"></a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+  </div>
+
+  <div class="panel-box center">
+    <h3 id="userName">👤</h3>
+    <p class="hint" data-i18n="balanceWord"></p>
+    <div style="font-size:42px;font-weight:900;color:var(--accent);"><span id="balanceVal">0</span> <span style="font-size:20px;">Birr</span></div>
+    <button class="mini-btn" id="logoutBtn" type="button" data-i18n="logout"></button>
+  </div>
+
+  <div class="panel-box">
+    <h3 data-i18n="depositWord"></h3>
+    <p class="hint" id="payNums" style="font-weight:800;color:var(--text);font-size:16px;"></p>
+    <label><span data-i18n="amountLabel"></span><input id="amount" type="number" min="5" step="1" value="50"></label>
+    <label><span>Transaction code</span><input id="depRef" type="text" placeholder="From Telebirr/CBE receipt (e.g. FT...)" style="text-transform:uppercase;"></label>
+    <label><span>📸 Receipt screenshot</span><input id="receiptFile" type="file" accept="image/*"></label>
+    <p class="msg" id="ocrMsg"></p>
+    <pre id="ocrText" hidden style="white-space:pre-wrap;font-size:11px;max-height:120px;overflow:auto;"></pre>
+    <button class="btn" id="depositBtn" data-i18n="depositWord"></button>
+    <p class="hint" data-i18n="sendFirstNote" style="margin-top:8px;"></p>
+    <p class="msg" id="depMsg"></p>
+  </div>
+
+  <div class="panel-box">
+    <h3 data-i18n="myTransactions"></h3>
+    <ul class="plist" id="ledgerList"></ul>
+    <h3 style="margin-top:12px;">Deposits</h3>
+    <ul class="plist" id="depositList"></ul>
+  </div>
+
+  <p class="center"><a class="hint" href="wallet-admin.html" data-i18n="hostVerifyDeposits"></a></p>
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  if (!bbToken()) location.href = 'account.html';
+  $('logoutBtn').addEventListener('click', bbLogout);
+
+  async function load() {
+    const me = await bbMe();
+    if (!me) { location.href = 'account.html'; return; }
+    $('userName').textContent = '👤 ' + me.user.name;
+    $('balanceVal').textContent = me.user.balance || 0;
+    $('payNums').textContent = 'Telebirr: ' + me.payment.telebirr + '  ·  CBE: ' + me.payment.cbe;
+    $('ledgerList').innerHTML = (me.ledger || []).map(l =>
+      '<li>' + bbEsc(l.note || l.type) + ' · <b style="color:' + (l.amount >= 0 ? '#27ae60' : '#e74c3c') + ';">' + (l.amount > 0 ? '+' : '') + l.amount + ' Birr</b></li>'
+    ).join('') || '<li>—</li>';
+    $('depositList').innerHTML = (me.deposits || []).map(d => {
+      const st = d.status === 'credited' ? t('depositCredited') : d.status === 'rejected' ? t('depositRejected') : t('depositPending');
+      return '<li>' + d.amount + ' Birr · ' + st + '</li>';
+    }).join('') || '<li>—</li>';
+  }
+  load();
+
+  bbBindReceipt('receiptFile', { amountEl: 'amount', refEl: 'depRef', msgEl: 'ocrMsg', textEl: 'ocrText', imgKey: '__depImg', ocrKey: '__depOcr' });
+  $('depositBtn').addEventListener('click', async () => {
+    $('depMsg').textContent = '';
+    const amount = Math.floor(+$('amount').value || 0);
+    if (amount < 5) { $('depMsg').textContent = t('errGeneric'); return; }
+    const r = await fetch('/api/deposit-request', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: bbToken(), amount, ref: $('depRef').value.trim(), img: window.__depImg || '', ocr: window.__depOcr || '' })
+    });
+    const d = await r.json();
+    if (r.ok && d.ok) {
+      $('depMsg').textContent = t('depositPending');
+      load();
+    } else $('depMsg').textContent = t('errGeneric');
+  });
+</script>
+</body>
+</html>

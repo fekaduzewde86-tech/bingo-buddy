@@ -1,0 +1,153 @@
+/* Bingo Buddy — shared account + wallet helpers (all games) */
+function bbToken() { return localStorage.getItem('bb-token') || ''; }
+function bbUser() { try { return JSON.parse(localStorage.getItem('bb-user') || 'null'); } catch (e) { return null; } }
+function bbSaveUser(token, user) {
+  if (token) localStorage.setItem('bb-token', token);
+  if (user) localStorage.setItem('bb-user', JSON.stringify(user));
+}
+function bbLogout() {
+  localStorage.removeItem('bb-token');
+  localStorage.removeItem('bb-user');
+  location.href = 'index.html';
+}
+async function bbMe() {
+  const token = bbToken();
+  if (!token) return null;
+  try {
+    const r = await fetch('/api/me?token=' + encodeURIComponent(token));
+    if (!r.ok) return null;
+    const d = await r.json();
+    bbSaveUser(null, d.user);
+    return d;
+  } catch (e) { return null; }
+}
+function bbEsc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+function renderAccountBar(el) {
+  if (!el) return;
+  const hasT = window.t || function (k) { return k; };
+  const u = bbUser();
+  if (bbToken() && u) {
+    el.innerHTML =
+      '<span style="font-weight:800;">👤 ' + bbEsc(u.name) + '</span>' +
+      '<span class="mini-btn" style="cursor:default;">💰 ' + (u.balance || 0) + ' Birr</span>' +
+      '<a class="mini-btn" href="wallet.html" style="text-decoration:none;">' + hasT('walletWord') + '</a>' +
+      '<button class="mini-btn" id="bbLogoutBtn" type="button">' + hasT('logout') + '</button>';
+    const b = document.getElementById('bbLogoutBtn');
+    if (b) b.addEventListener('click', bbLogout);
+  } else {
+    el.innerHTML =
+      '<span style="font-weight:800;">👤</span>' +
+      '<a class="mini-btn" href="account.html" style="text-decoration:none;">' + hasT('signup') + '</a>' +
+      '<a class="mini-btn" href="account.html?mode=login" style="text-decoration:none;">' + hasT('login') + '</a>';
+  }
+}
+async function refreshAccountBar(el) {
+  renderAccountBar(el);           // instant from cache
+  const me = await bbMe();        // then refresh balance from server
+  if (me) renderAccountBar(el);
+}
+
+/* "Pay with Balance" button inside a room pay panel */
+function bbWalletPay(btnId, getIds, done) {
+  const b = document.getElementById(btnId);
+  if (!b) return;
+  if (!bbToken()) { b.hidden = true; return; }
+  b.hidden = false;
+  b.addEventListener('click', async () => {
+    const ids = getIds();
+    try {
+      const r = await fetch('/api/wallet-pay', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: bbToken(), code: ids.code, playerId: ids.playerId })
+      });
+      const d = await r.json();
+      if (r.ok && d.ok) {
+        const u = bbUser();
+        if (u && typeof d.balance === 'number') { u.balance = d.balance; bbSaveUser(null, u); }
+        if (done) done();
+      } else if (d.error === 'insufficient-funds') {
+        alert(window.t ? t('insufficientFunds') : 'Not enough balance — deposit first.');
+      } else {
+        alert(window.t ? t('errGeneric') : 'Something went wrong.');
+      }
+    } catch (e) { alert(window.t ? t('errGeneric') : 'Something went wrong.'); }
+  });
+}
+
+/* ---- receipt screenshot OCR (browser Tesseract, loaded on demand) ---- */
+let __bbTessPromise = null;
+function bbLoadTesseract() {
+  if (window.Tesseract) return Promise.resolve();
+  if (!__bbTessPromise) {
+    __bbTessPromise = new Promise((res, rej) => {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+      sc.onload = res; sc.onerror = rej;
+      document.head.appendChild(sc);
+    });
+  }
+  return __bbTessPromise;
+}
+function bbParseReceiptText(t) {
+  t = String(t || '');
+  let amount = null;
+  let m = t.match(/(?:ETB|birr|br\.?)\s*([0-9][0-9,]*\.?[0-9]*)/i) || t.match(/([0-9][0-9,]*\.?[0-9]*)\s*(?:ETB|birr|br\.?)/i);
+  if (m) amount = Math.floor(parseFloat(m[1].replace(/,/g, '')));
+  if (!amount) {
+    const nums = t.match(/[0-9][0-9,]*\.?[0-9]*/g) || [];
+    for (const n of nums) { const d = n.replace(/[^0-9]/g, ''); const v = parseFloat(n.replace(/,/g, '')); if (v >= 5 && d.length <= 8) { amount = Math.floor(v); break; } }
+  }
+  let ref = null;
+  const rm = t.match(/ref(?:erence)?(?:\s*(?:no\.?|number|code))?\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9\-]{5,})/i);
+  if (rm) ref = rm[1].toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!ref) {
+    const toks = t.toUpperCase().match(/[A-Z0-9\-]{8,}/g) || [];
+    for (const tok of toks) { const clean = tok.replace(/[^A-Z0-9]/g, ''); if (/^\d{9,12}$/.test(clean)) continue; if (clean.length >= 8) { ref = clean; break; } }
+  }
+  return { amount, ref };
+}
+async function bbOcrFile(file) {
+  await bbLoadTesseract();
+  const r = await window.Tesseract.recognize(file, 'eng');
+  return (r && r.data && r.data.text) || '';
+}
+function bbFileToDataURL(file) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const sc = Math.min(1, 900 / Math.max(img.width, img.height));
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(img.width * sc));
+      cv.height = Math.max(1, Math.round(img.height * sc));
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(url);
+      res(cv.toDataURL('image/jpeg', 0.72));
+    };
+    img.onerror = rej;
+    img.src = url;
+  });
+}
+function bbBindReceipt(inputId, opts) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  inp.addEventListener('change', async () => {
+    const file = inp.files && inp.files[0];
+    if (!file) return;
+    const msg = opts.msgEl ? document.getElementById(opts.msgEl) : null;
+    try {
+      if (msg) msg.textContent = '📖 Reading receipt...';
+      const text = await bbOcrFile(file);
+      const parsed = bbParseReceiptText(text);
+      if (opts.amountEl && parsed.amount) document.getElementById(opts.amountEl).value = parsed.amount;
+      if (opts.refEl && parsed.ref) document.getElementById(opts.refEl).value = parsed.ref;
+      if (opts.imgKey) window[opts.imgKey] = await bbFileToDataURL(file);
+      if (opts.ocrKey) window[opts.ocrKey] = text.slice(0, 3000);
+      if (opts.textEl) { const te = document.getElementById(opts.textEl); if (te) { te.textContent = text.slice(0, 600); te.hidden = false; } }
+      if (msg) msg.textContent = (parsed.amount || parsed.ref) ? '✅ Receipt read — check amount/code, then submit.' : '⚠️ Could not read amount/code — type them manually.';
+    } catch (e) {
+      if (msg) msg.textContent = '⚠️ Receipt reading failed — type amount/code manually.';
+    }
+  });
+}

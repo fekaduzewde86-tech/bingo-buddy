@@ -70,6 +70,13 @@
       <p id="winnerPrize" class="center" style="font-weight:800;color:var(--accent);"></p>
     </div>
 
+    <div class="panel-box" id="autoPanel">
+      <h3>⚡ Auto-verify (paste payment SMS)</h3>
+      <textarea id="smsText" rows="3" style="width:100%;padding:10px;border-radius:10px;background:var(--input-bg);color:var(--text);border:1px solid var(--panel-border);font-family:inherit;" placeholder="Paste Telebirr/CBE SMS here..."></textarea>
+      <button class="btn" id="autoMatchBtn">⚡ Auto-verify payment</button>
+      <p class="msg" id="autoMsg" style="font-weight:800;"></p>
+    </div>
+
     <div class="panel-box">
       <h3><span data-i18n="players"></span> · <span id="playerCount">0</span></h3>
       <p class="hint" id="moneyText" style="font-weight:800;color:var(--accent);"></p>
@@ -98,6 +105,7 @@
     $('targetSel').innerHTML = opts.map(v => '<option value="' + v + '">' + fmt(v) + ' pts</option>').join('');
   }
   $('modeSel').addEventListener('change', fillTargets);
+  if (new URLSearchParams(location.search).get('mode') === 'classic') $('modeSel').value = 'classic';
   fillTargets();
 
   async function post(path, body) {
@@ -178,7 +186,7 @@
       if (rm.entryFee > 0) btns += ' <button class="verify-btn" data-kind="paid" data-pid="' + p.id + '" data-done="' + (p.paid ? 1 : 0) + '">' + (p.paid ? t('unverifyBtn') : t('verifyBtn')) + '</button>';
       if (rm.tipEnabled) btns += ' <button class="verify-btn" data-kind="tip" data-pid="' + p.id + '" data-done="' + (p.tipPaid ? 1 : 0) + '">' + (p.tipPaid ? t('unverifyBtn') : t('verifyBtn')) + '</button>';
       const scoreTxt = inGame ? ' · ' + fmt(p.score) + ' pts · ' + fmt(p.lines) + ' ' + t('linesWord') + (p.finished ? ' ✓' : '') : '';
-      return '<li>' + escapeHtml(p.name) + badges + scoreTxt + btns + '</li>';
+      return '<li>' + escapeHtml(p.name) + (p.claimImg ? ' <img src="' + p.claimImg + '" style="height:36px;border-radius:6px;vertical-align:middle;">' : '') + badges + scoreTxt + btns + '</li>';
     }).join('') || '<li>' + t('waitingPlayers') + '</li>';
 
     if (rm.winner) {
@@ -203,6 +211,16 @@
   $('finishBtn').addEventListener('click', async () => { await post('/api/block-finish', { code, hostKey }); poll(); });
   $('resetBtn').addEventListener('click', async () => { await post('/api/reset', { code, hostKey }); poll(); });
   $('closeBtn').addEventListener('click', async () => { await post('/api/close', { code, hostKey }); location.href = 'index.html'; });
+  $('autoMatchBtn').addEventListener('click', async () => {
+    const msg = document.getElementById('autoMsg');
+    msg.style.color = ''; msg.textContent = '';
+    try {
+      const d = await post('/api/auto-match-room', { code, hostKey, text: document.getElementById('smsText').value });
+      if (d.matched) { msg.style.color = '#27ae60'; msg.textContent = '✅ ' + d.playerName + ' verified (' + d.kind + ' ' + d.parsed.amount + ' Birr)'; document.getElementById('smsText').value = ''; }
+      else { msg.style.color = '#e74c3c'; msg.textContent = 'No match (' + (d.reason || d.error || '') + ')'; }
+      poll();
+    } catch (e) { msg.textContent = 'Error'; }
+  });
   window.onLangChange = () => { if (room) render(room); };
 </script>
 </body>

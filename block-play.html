@@ -32,7 +32,11 @@
     <div id="payPanel" hidden style="display:flex;flex-direction:column;gap:10px;margin:10px 0;">
       <p class="hint" id="paySend" style="font-weight:800;color:var(--text);"></p>
       <p class="bigcode" id="payNums" style="font-size:20px;letter-spacing:1px;"></p>
+      <input id="payRef" type="text" placeholder="Transaction code (Telebirr/CBE receipt)" style="text-transform:uppercase;">
+      <input id="payImgFile" type="file" accept="image/*">
+      <p class="hint" id="ocrMsg"></p>
       <button class="btn" id="payBtn"></button>
+      <button class="btn ghost" id="walletPayBtn" data-i18n="payWithBalance" hidden></button>
     </div>
     <p class="hint" id="lobbyHint" data-i18n="lobbyHint"></p>
     <p class="msg" id="msg"></p>
@@ -82,6 +86,7 @@
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
 <script src="block-game.js"></script>
+<script src="wallet-ui.js"></script>
 <script>
   initI18n(); initTheme();
   const $ = id => document.getElementById(id);
@@ -125,7 +130,7 @@
   $('payBtn').addEventListener('click', async () => {
     if (!room) return;
     const path = room.entryFee > 0 ? '/api/pay' : '/api/tip';
-    await post(path, { code, playerId: pid });
+    await post(path, { code, playerId: pid, ref: ($('payRef') ? $('payRef').value.trim() : ''), img: window.__payImg || '', ocr: window.__payOcr || '' });
     poll();
   });
 
@@ -239,6 +244,8 @@
   });
   window.onLangChange = () => { if (room) render(room); };
 
+  bbWalletPay('walletPayBtn', () => ({ code, playerId: pid }), () => poll());
+  bbBindReceipt('payImgFile', { refEl: 'payRef', msgEl: 'ocrMsg', imgKey: '__payImg', ocrKey: '__payOcr' });
   poll();
   pollInt = setInterval(poll, 2000);
 </script>

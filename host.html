@@ -114,6 +114,13 @@
       <h3><span data-i18n="players"></span> · <span id="playerCount2">0</span></h3>
       <ul class="plist" id="playerList2"></ul>
     </div>
+    <div class="panel-box" id="autoPanel">
+      <h3>⚡ Auto-verify (paste payment SMS)</h3>
+      <textarea id="smsText" rows="3" style="width:100%;padding:10px;border-radius:10px;background:var(--input-bg);color:var(--text);border:1px solid var(--panel-border);font-family:inherit;" placeholder="Paste Telebirr/CBE SMS here..."></textarea>
+      <button class="btn" id="autoMatchBtn">⚡ Auto-verify payment</button>
+      <p class="msg" id="autoMsg" style="font-weight:800;"></p>
+    </div>
+
     <div class="panel-box" id="summaryBox" hidden>
       <h3 data-i18n="summaryTitle"></h3>
       <ul class="plist" id="summaryList"></ul>
@@ -138,6 +145,16 @@
   const LETTERS = ['B','I','N','G','O'];
   let code = null, hostKey = null, room = null, pollInt = null, autoInt = null;
 
+  $('autoMatchBtn').addEventListener('click', async () => {
+    const msg = document.getElementById('autoMsg');
+    msg.style.color = ''; msg.textContent = '';
+    try {
+      const d = await post('/api/auto-match-room', { code, hostKey, text: document.getElementById('smsText').value });
+      if (d.matched) { msg.style.color = '#27ae60'; msg.textContent = '✅ ' + d.playerName + ' verified (' + d.kind + ' ' + d.parsed.amount + ' Birr)'; document.getElementById('smsText').value = ''; }
+      else { msg.style.color = '#e74c3c'; msg.textContent = 'No match (' + (d.reason || d.error || '') + ')'; }
+      poll();
+    } catch (e) { msg.textContent = 'Error'; }
+  });
   window.onLangChange = () => { if (room) render(room); };
 
   async function post(path, body) {
@@ -265,7 +282,7 @@
       const btn = done
         ? '<button class="verify-btn off" data-pid="' + p.id + '">' + t('unverifyBtn') + '</button>'
         : '<button class="verify-btn" data-pid="' + p.id + '">' + t('verifyBtn') + '</button>';
-      return '<li><span>' + escapeHtml(p.name) + '</span><span>' + badge + btn + '</span></li>';
+      return '<li><span>' + escapeHtml(p.name) + (p.claimImg ? ' <img src="' + p.claimImg + '" style="height:36px;border-radius:6px;vertical-align:middle;">' : '') + '</span><span>' + badge + btn + '</span></li>';
     }).join('');
     $('playerList').innerHTML = html || '<li style="opacity:.6">—</li>';
     $('playerList2').innerHTML = html;

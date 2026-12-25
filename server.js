@@ -8,7 +8,7 @@ const crypto = require('crypto');
 const PORT = process.env.PORT || 8080;
 // Supports two layouts: normal (public/ folder) and flat (phone-upload deploy, files at root)
 const PUBLIC = fs.existsSync(path.join(__dirname, 'public')) ? path.join(__dirname, 'public') : __dirname;
-const SERVE_DENY = ['server.js', 'test-flow.js', 'package.json', 'render.yaml', 'Procfile', 'README.md', 'bingo-buddy.zip', 'cloudflared'];
+const SERVE_DENY = ['server.js', 'test-flow.js', 'package.json', 'render.yaml', 'Procfile', 'README.md', 'bingo-buddy.zip', 'cloudflared', 'wallet-data.json'];
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -22,6 +22,70 @@ const rooms = new Map();
 
 // Merchant collection details (shown to players in paid rooms)
 const PAYMENT = { telebirr: '0956202120', cbe: '1000187206158' };
+
+/* ---------- accounts + shared wallet (all 3 games) ---------- */
+const ADMIN_KEY = process.env.WALLET_ADMIN_KEY || 'bingo-admin-2026'; // set WALLET_ADMIN_KEY env in Render for real money
+const DATA_FILE = path.join(__dirname, 'wallet-data.json');
+let usersByPhone = new Map(); let deposits = [];
+function saveData() { try { fs.writeFileSync(DATA_FILE, JSON.stringify({ users: [...usersByPhone.values()], deposits })); } catch (e) {} }
+function loadData() { try { const d = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); (d.users || []).forEach(u => usersByPhone.set(u.phone, u)); deposits = d.deposits || []; } catch (e) {} }
+loadData();
+const usedRefs = new Set(deposits.filter(d => d.ref).map(d => d.ref));
+function normalizeRef(r) { return String(r || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32); }
+function parsePaymentText(text) {
+  const t = String(text || '');
+  let amount = null;
+  let m = t.match(/(?:ETB|birr|br\.?)\s*([0-9][0-9,]*\.?[0-9]*)/i) || t.match(/([0-9][0-9,]*\.?[0-9]*)\s*(?:ETB|birr|br\.?)/i);
+  if (m) amount = Math.floor(parseFloat(m[1].replace(/,/g, '')));
+  if (!amount) {
+    const nums = t.match(/[0-9][0-9,]*\.?[0-9]*/g) || [];
+    for (const n of nums) { const digits = n.replace(/[^0-9]/g, ''); const v = parseFloat(n.replace(/,/g, '')); if (v >= 5 && digits.length <= 8) { amount = Math.floor(v); break; } }
+  }
+  let ref = null;
+  const rm = t.match(/ref(?:erence)?(?:\s*(?:no\.?|number|code))?\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9\-]{5,})/i);
+  if (rm) ref = normalizeRef(rm[1]);
+  if (!ref) {
+    const toks = t.toUpperCase().match(/[A-Z0-9\-]{8,}/g) || [];
+    for (const tok of toks) { const clean = normalizeRef(tok); if (/^\d{9,12}$/.test(clean)) continue; if (clean.length >= 8) { ref = clean; break; } }
+  }
+  return { amount, ref };
+}
+function creditDeposit(dep, via, ref) {
+  if (!dep || dep.status !== 'pending') return false;
+  dep.status = 'credited'; dep.via = via || 'manual';
+  if (ref) dep.ref = ref;
+  if (dep.ref) usedRefs.add(dep.ref);
+  const u = [...usersByPhone.values()].find(x => x.id === dep.userId);
+  if (u) { u.balance = (u.balance || 0) + dep.amount; addLedger(u, 'deposit', dep.amount, 'Deposit ' + dep.id + (via === 'sms-auto' ? ' (auto)' : '')); }
+  saveData();
+  return true;
+}
+function refTaken(room, ref, exceptPlayer) {
+  if (!ref) return false;
+  if (usedRefs.has(ref)) return true;
+  if (deposits.some(d => d.ref === ref)) return true;
+  if (room) return room.players.some(x => x !== exceptPlayer && (x.claimedRef === ref || x.tipRef === ref));
+  return false;
+}
+function hashPin(pin, salt) { return crypto.scryptSync(String(pin), salt, 32).toString('hex'); }
+function publicUser(u) { return { id: u.id, name: u.name, phone: u.phone, balance: u.balance || 0 }; }
+function userByToken(t) { if (!t) return null; for (const u of usersByPhone.values()) if (u.token === t) return u; return null; }
+function addLedger(u, type, amount, note) { u.ledger = u.ledger || []; u.ledger.push({ type, amount, note: note || '', at: Date.now() }); }
+function prizePoolOf(room) {
+  const money = room.players.reduce((s2, p) => s2 + (p.paid ? room.entryFee : 0) + (p.tipPaid ? room.tipAmount : 0), 0);
+  return Math.round(money * room.prizeShare / 100);
+}
+function creditPrize(room) {
+  if (!room.winner || room.paidOut) return;
+  room.paidOut = true;
+  const w = room.players.find(x => x.id === room.winner.playerId);
+  if (w && w.userId) {
+    const u = [...usersByPhone.values()].find(x => x.id === w.userId);
+    const amt = prizePoolOf(room);
+    if (u && amt > 0) { u.balance = (u.balance || 0) + amt; addLedger(u, 'prize', amt, 'Room ' + room.code); }
+  }
+  saveData();
+}
 
 /* ---------- helpers ---------- */
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -63,7 +127,7 @@ function createRoom({ pattern = 'line', entryFee = 20, prizeShare = 0, tipEnable
     tipEnabled: tipEnabled !== false,
     tipAmount: Math.max(0, +tipAmount || 0),
     players: [], deck: shuffle(Array.from({ length: 75 }, (_, i) => i + 1)),
-    called: [], status: 'lobby', winner: null, createdAt: Date.now()
+    called: [], status: 'lobby', winner: null, paidOut: false, createdAt: Date.now()
   };
   rooms.set(code, room);
   return room;
@@ -78,7 +142,7 @@ function publicRoom(room, playerId) {
     current: room.called.length ? room.called[room.called.length - 1] : null,
     players: room.players.map(p => ({
       id: p.id, name: p.name,
-      paid: !!p.paid, claimed: !!p.claimed, score: p.score || 0, lines: p.lines || 0, finished: !!p.finished,
+      paid: !!p.paid, claimed: !!p.claimed, score: p.score || 0, lines: p.lines || 0, finished: !!p.finished, walletPaid: !!p.walletPaid, claimedRef: p.claimedRef || '', tipRef: p.tipRef || '', hasImg: !!p.claimImg,
       tipPaid: !!p.tipPaid, tipClaimed: !!p.tipClaimed
     })),
     winner: room.winner,
@@ -86,15 +150,12 @@ function publicRoom(room, playerId) {
     startsAt: room.startsAt, waitSec: room.waitSec,
     payment: PAYMENT
   };
-  // prize pool = verified entry fees + verified optional support
-  const money = room.players.reduce((s, p) =>
-    s + (p.paid ? room.entryFee : 0) + (p.tipPaid ? room.tipAmount : 0), 0);
-  base.prizePool = Math.round(money * room.prizeShare / 100);
+  base.prizePool = prizePoolOf(room); // verified money only
   if (playerId) {
     const p = room.players.find(x => x.id === playerId);
     if (p) base.you = {
       id: p.id, name: p.name, cards: p.cards,
-      paid: !!p.paid, claimed: !!p.claimed, score: p.score || 0, lines: p.lines || 0, finished: !!p.finished,
+      paid: !!p.paid, claimed: !!p.claimed, score: p.score || 0, lines: p.lines || 0, finished: !!p.finished, walletPaid: !!p.walletPaid, claimedRef: p.claimedRef || '', tipRef: p.tipRef || '', hasImg: !!p.claimImg,
       tipPaid: !!p.tipPaid, tipClaimed: !!p.tipClaimed
     };
   }
@@ -137,6 +198,7 @@ function claim(room, player, cardIndex, cells) {
   if (!win) return { ok: false, reason: 'no-pattern' };
   room.status = 'finished';
   room.winner = { playerId: player.id, name: player.name, calls: room.called.length, at: Date.now() };
+  creditPrize(room);
   return { ok: true, winner: room.winner };
 }
 
@@ -188,6 +250,16 @@ function staticFile(p, res) {
 }
 
 async function apiGet(u, res) {
+  if (u.pathname === '/api/me') {
+    const user = userByToken(u.searchParams.get('token'));
+    if (!user) return send(res, 401, { error: 'bad-token' });
+    return send(res, 200, { user: publicUser(user), ledger: (user.ledger || []).slice(-30).reverse(), deposits: deposits.filter(d => d.userId === user.id).slice(-20).reverse(), payment: PAYMENT });
+  }
+  if (u.pathname === '/api/deposits') {
+    if (u.searchParams.get('adminKey') !== ADMIN_KEY) return send(res, 403, { error: 'bad-admin' });
+    const list = deposits.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 50).map(d => { const u = [...usersByPhone.values()].find(x => x.id === d.userId); return Object.assign({}, d, { userName: u ? u.name : '?', phone: u ? u.phone : '?', img: d.status === 'pending' ? (d.img || null) : null }); });
+    return send(res, 200, { deposits: list });
+  }
   if (u.pathname === '/api/lobby') {
     const list = [...rooms.values()]
       .filter(r => r.status !== 'finished')
@@ -222,6 +294,115 @@ async function apiPost(u, req, res) {
   let body = {};
   try { body = await readBody(req); } catch (e) { return send(res, 400, { error: 'bad-json' }); }
 
+  if (p === '/api/signup') {
+    const name = (body.name || '').trim().slice(0, 30);
+    const phone = (body.phone || '').replace(/\s+/g, '');
+    const pin = String(body.pin || '');
+    if (!name || phone.length < 9) return send(res, 400, { error: 'bad-input' });
+    if (!/^\d{4,6}$/.test(pin)) return send(res, 400, { error: 'bad-pin' });
+    if (usersByPhone.has(phone)) return send(res, 400, { error: 'phone-exists' });
+    const salt = crypto.randomBytes(16).toString('hex');
+    const user = { id: key().slice(0, 10), name, phone, salt, pinHash: hashPin(pin, salt), balance: 0, ledger: [], createdAt: Date.now(), token: key() + key() };
+    usersByPhone.set(phone, user); saveData();
+    return send(res, 200, { token: user.token, user: publicUser(user) });
+  }
+  if (p === '/api/login') {
+    const phone = (body.phone || '').replace(/\s+/g, '');
+    const user = usersByPhone.get(phone);
+    if (!user) return send(res, 401, { error: 'bad-login' });
+    const a = Buffer.from(hashPin(body.pin || '', user.salt), 'hex');
+    const b = Buffer.from(user.pinHash, 'hex');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return send(res, 401, { error: 'bad-login' });
+    return send(res, 200, { token: user.token, user: publicUser(user) });
+  }
+  if (p === '/api/deposit-request') {
+    const user = userByToken(body.token);
+    if (!user) return send(res, 401, { error: 'bad-token' });
+    const amount = Math.min(100000, Math.max(5, Math.floor(+body.amount || 0)));
+    const ref = normalizeRef(body.ref);
+    if (ref && refTaken(null, ref, null)) return send(res, 400, { error: 'ref-used' });
+    const img = (typeof body.img === 'string' && body.img.indexOf('data:image') === 0 && body.img.length <= 180000) ? body.img : null;
+    const ocr = String(body.ocr || '').slice(0, 3000);
+    const parsed = ocr ? parsePaymentText(ocr) : { amount: null, ref: null };
+    const dep = { id: key().slice(0, 10), userId: user.id, amount, ref: ref || parsed.ref || null, img, ocr, mismatch: !!(parsed.amount && parsed.amount !== amount), status: 'pending', createdAt: Date.now() };
+    deposits.push(dep); saveData();
+    return send(res, 200, { ok: true, deposit: dep, payment: PAYMENT });
+  }
+  if (p === '/api/deposit-verify') {
+    if (body.adminKey !== ADMIN_KEY) return send(res, 403, { error: 'bad-admin' });
+    const dep = deposits.find(d => d.id === body.id);
+    if (!dep) return send(res, 404, { error: 'not-found' });
+    if (dep.status !== 'pending') return send(res, 400, { error: 'already-done' });
+    if (body.approve) creditDeposit(dep, 'manual');
+    else { dep.status = 'rejected'; saveData(); }
+    return send(res, 200, { ok: true, status: dep.status });
+  }
+  if (p === '/api/auto-match') {
+    // host pastes the Telebirr/CBE payment SMS -> system matches + credits by itself
+    if (body.adminKey !== ADMIN_KEY) return send(res, 403, { error: 'bad-admin' });
+    const parsed = parsePaymentText(body.text);
+    if (!parsed.amount) return send(res, 400, { error: 'cannot-parse', parsed });
+    if (parsed.ref && usedRefs.has(parsed.ref)) return send(res, 200, { ok: true, matched: false, reason: 'ref-used', parsed });
+    const cand = deposits.filter(d => d.status === 'pending' && d.amount === parsed.amount);
+    let match = null;
+    if (parsed.ref) match = cand.find(d => d.ref === parsed.ref) || null;
+    if (!match) { const noRef = cand.filter(d => !d.ref); if (noRef.length === 1) match = noRef[0]; }
+    if (!match) return send(res, 200, { ok: true, matched: false, reason: cand.length ? 'ambiguous' : 'no-pending', parsed, candidates: cand.map(d => ({ id: d.id, amount: d.amount, ref: d.ref })) });
+    creditDeposit(match, 'sms-auto', parsed.ref);
+    const u = [...usersByPhone.values()].find(x => x.id === match.userId);
+    return send(res, 200, { ok: true, matched: true, deposit: match, userName: u ? u.name : '', parsed });
+  }
+  if (p === '/api/auto-match-room') {
+    // host pastes a room-payment SMS -> matching claimed player is verified by itself
+    const rm = rooms.get(body.code);
+    if (!rm) return send(res, 404, { error: 'room-not-found' });
+    if (rm.hostKey !== body.hostKey) return send(res, 403, { error: 'bad-host' });
+    const parsed = parsePaymentText(body.text);
+    if (!parsed.amount) return send(res, 400, { error: 'cannot-parse', parsed });
+    const entries = rm.players.filter(x => x.claimed && !x.paid);
+    const tips = rm.tipEnabled ? rm.players.filter(x => x.tipClaimed && !x.tipPaid) : [];
+    let target = null, kind = null;
+    if (parsed.ref) {
+      target = entries.find(x => x.claimedRef === parsed.ref) || null; kind = target ? 'entry' : null;
+      if (!target) { target = tips.find(x => x.tipRef === parsed.ref) || null; kind = target ? 'tip' : null; }
+      if (!target && usedRefs.has(parsed.ref)) return send(res, 200, { ok: true, matched: false, reason: 'ref-used', parsed });
+    }
+    if (!target) {
+      const e = entries.filter(x => rm.entryFee === parsed.amount);
+      const tp = tips.filter(x => rm.tipAmount === parsed.amount);
+      if (e.length === 1) { target = e[0]; kind = 'entry'; }
+      else if (tp.length === 1) { target = tp[0]; kind = 'tip'; }
+      else return send(res, 200, { ok: true, matched: false, reason: (e.length || tp.length) ? 'ambiguous' : 'no-claim', parsed });
+    }
+    if (kind === 'entry') {
+      target.paid = true;
+      if (parsed.ref) target.claimedRef = parsed.ref;
+      if (rm.status === 'playing' && target.cards && target.cards.length < 3) target.cards.push(buildCard());
+    } else {
+      target.tipPaid = true;
+      if (parsed.ref) target.tipRef = parsed.ref;
+    }
+    if (parsed.ref) usedRefs.add(parsed.ref);
+    return send(res, 200, { ok: true, matched: true, kind, playerName: target.name, parsed });
+  }
+  if (p === '/api/wallet-pay') {
+    const user = userByToken(body.token);
+    if (!user) return send(res, 401, { error: 'bad-token' });
+    const rm = rooms.get(body.code);
+    if (!rm) return send(res, 404, { error: 'room-not-found' });
+    const player = rm.players.find(x => x.id === body.playerId);
+    if (!player) return send(res, 404, { error: 'player-not-found' });
+    if (player.paid) return send(res, 200, { ok: true, already: true, balance: user.balance || 0 });
+    if (!rm.entryFee || rm.entryFee <= 0) return send(res, 400, { error: 'free-room' });
+    if ((user.balance || 0) < rm.entryFee) return send(res, 400, { error: 'insufficient-funds' });
+    user.balance -= rm.entryFee;
+    addLedger(user, 'entry', -rm.entryFee, 'Room ' + rm.code);
+    if (!player.userId) player.userId = user.id;
+    player.paid = true; player.walletPaid = true; player.claimed = true;
+    saveData();
+    return send(res, 200, { ok: true, balance: user.balance });
+  }
+
   if (p === '/api/create') {
     const room = createRoom(body);
     return send(res, 200, { code: room.code, hostKey: room.hostKey });
@@ -231,10 +412,11 @@ async function apiPost(u, req, res) {
   if (!room) return send(res, 404, { error: 'room-not-found' });
 
   if (p === '/api/join') {
-    const name = (body.name || '').trim().slice(0, 20);
+    const linkedUser = body.token ? userByToken(body.token) : null;
+    const name = ((body.name || '').trim() || (linkedUser ? linkedUser.name : '')).slice(0, 20);
     if (!name) return send(res, 400, { error: 'name-required' });
     if (room.status !== 'lobby') return send(res, 400, { error: 'already-started' });
-    const player = { id: key().slice(0, 10), name, cards: null, paid: false, claimed: false, tipPaid: false, tipClaimed: false, score: 0, lines: 0, finished: false, finishedAt: 0 };
+    const player = { id: key().slice(0, 10), name, cards: null, paid: false, claimed: false, tipPaid: false, tipClaimed: false, score: 0, lines: 0, finished: false, finishedAt: 0, userId: linkedUser ? linkedUser.id : null, walletPaid: false };
     room.players.push(player);
     return send(res, 200, { playerId: player.id, room: publicRoom(room, player.id) });
   }
@@ -263,7 +445,12 @@ async function apiPost(u, req, res) {
     // player claims they paid — stays unverified until the host confirms
     const player = room.players.find(x => x.id === body.playerId);
     if (!player) return send(res, 404, { error: 'player-not-found' });
+    const ref = normalizeRef(body.ref);
+    if (ref && refTaken(room, ref, player)) return send(res, 400, { error: 'ref-used' });
     player.claimed = true;
+    if (ref) player.claimedRef = ref;
+    if (typeof body.img === 'string' && body.img.indexOf('data:image') === 0 && body.img.length <= 180000) player.claimImg = body.img;
+    if (body.ocr) player.claimOcr = String(body.ocr).slice(0, 2000);
     return send(res, 200, { ok: true, claimed: true });
   }
   if (p === '/api/verify') {
@@ -281,7 +468,12 @@ async function apiPost(u, req, res) {
     // player optionally supports the prize — claimed, awaiting host verification
     const player = room.players.find(x => x.id === body.playerId);
     if (!player) return send(res, 404, { error: 'player-not-found' });
+    const ref = normalizeRef(body.ref);
+    if (ref && refTaken(room, ref, player)) return send(res, 400, { error: 'ref-used' });
     player.tipClaimed = true;
+    if (ref) player.tipRef = ref;
+    if (typeof body.img === 'string' && body.img.indexOf('data:image') === 0 && body.img.length <= 180000) player.claimImg = body.img;
+    if (body.ocr) player.claimOcr = String(body.ocr).slice(0, 2000);
     return send(res, 200, { ok: true, tipClaimed: true });
   }
   if (p === '/api/verify-tip') {
@@ -307,9 +499,11 @@ async function apiPost(u, req, res) {
     if (player.score >= (room.target || 10000)) {
       room.status = 'finished';
       room.winner = { playerId: player.id, name: player.name, score: player.score, lines: player.lines, at: Date.now(), reason: 'target' };
+      creditPrize(room);
     } else if (room.players.length && room.players.every(x => x.finished)) {
       room.status = 'finished';
       room.winner = blockWinner(room, 'best-score');
+      creditPrize(room);
     }
     return send(res, 200, { ok: true, score: player.score, winner: room.winner });
   }
@@ -319,6 +513,7 @@ async function apiPost(u, req, res) {
     if (room.status !== 'playing') return send(res, 400, { error: 'not-playing' });
     room.status = 'finished';
     room.winner = blockWinner(room, 'host-ended');
+    creditPrize(room);
     return send(res, 200, { ok: true, winner: room.winner });
   }
   if (p === '/api/close') {
