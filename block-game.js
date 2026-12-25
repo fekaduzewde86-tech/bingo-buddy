@@ -109,7 +109,7 @@
     return false;
   };
   Falling.prototype.level = function () { return Math.floor(this.lines / 6); };
-  Falling.prototype.dropMs = function () { return Math.max(70, 430 - this.level() * 35); }; // fast from the start — 70 points is a quick race
+  Falling.prototype.dropMs = function () { return Math.max(70, 430 - this.level() * 35); }; // fast from the start — 70 lines is a real endurance challenge
   Falling.prototype.start = function () {
     if (this.running) return;
     this.running = true;
@@ -143,7 +143,7 @@
     if (!this.cur || this.over || this.reached || this.paused) return;
     if (!this.collide(this.cur.m, this.cur.x, this.cur.y + 1)) {
       this.cur.y++;
-      if (soft) { this.score += 1; this.stats.dropPts += 1; this.onScore(this.score, this.lines, false, false, this.stats); }
+      if (soft) { this.onScore(this.score, this.lines, false, false, this.stats); }
     } else this.lock();
   };
   Falling.prototype.lock = function () {
@@ -158,7 +158,7 @@
     const full = [];
     for (let y = 0; y < this.H; y++) if (this.grid[y].every(v => v)) full.push(y);
     if (full.length) {
-      const pts = [0, 100, 300, 500, 800][full.length]; // flat scoring: no level multiplier farming
+      const pts = full.length; // score = lines cleared: single line = 1 point
       this.score += pts; this.lines += full.length;
       if (full.length === 1) this.stats.single++;
       else if (full.length === 2) this.stats.double++;
@@ -184,10 +184,7 @@
     if (!this.cur || this.paused) return;
     let n = 0;
     while (!this.collide(this.cur.m, this.cur.x, this.cur.y + 1)) { this.cur.y++; n++; }
-    this.score += n; // hard drop +1 per cell
-    this.stats.dropPts += n;
-    if (n > 0) { this.stats.lastPts = n; this.stats.lastDesc = 'Hard drop'; }
-    this.lock();
+    this.lock(); // drops give no points — score is lines only
   };
   Falling.prototype.ghostY = function () {
     let y = this.cur.y;
@@ -310,7 +307,7 @@
     const sh = this.tray[idx];
     if (!sh || !this.canPlace(sh, ar, ac)) return false;
     for (const f of sh.filled) this.grid[ar + f[0]][ac + f[1]] = sh.c + 1;
-    let pts = sh.filled.length * 5; // halved placement points
+    let pts = 0; // score = lines cleared (1 point per line)
     // full rows + columns clear together
     const rows = [], cols = [];
     for (let r = 0; r < this.N; r++) if (this.grid[r].every(v => v)) rows.push(r);
@@ -319,21 +316,20 @@
     let perfectClear = false;
     if (n > 0) {
       this.streak = Math.min(this.streak + 1, 2);
-      const base = [0, 50, 150, 300, 500, 750][Math.min(n, 5)]; // halved line bonuses
-      pts += base * this.streak;
+      pts = n; // 1 point per cleared row/column
       this.lines += n;
       const dead = new Set();
       rows.forEach(r => { for (let c = 0; c < this.N; c++) dead.add(r * this.N + c); });
       cols.forEach(c => { for (let r = 0; r < this.N; r++) dead.add(r * this.N + c); });
       dead.forEach(k => { this.grid[Math.floor(k / this.N)][k % this.N] = 0; });
-      if (this.grid.every(row => row.every(v => !v))) { pts += 500; perfectClear = true; } // perfect clear
+      if (this.grid.every(row => row.every(v => !v))) { perfectClear = true; } // perfect clear (no bonus points)
     } else this.streak = 0;
     this.score += pts;
     this.stats.pieces++;
     if (perfectClear) this.stats.perfect++;
     this.stats.streak = this.streak;
     this.stats.lastPts = pts;
-    this.stats.lastDesc = sh.filled.length + ' blocks' + (n > 0 ? ' · ' + n + ' line' + (n > 1 ? 's' : '') + ' ×' + this.streak + ' streak' : '') + (perfectClear ? ' · PERFECT +500' : '');
+    this.stats.lastDesc = sh.filled.length + ' blocks' + (n > 0 ? ' · ' + n + ' line' + (n > 1 ? 's' : '') + ' ×' + this.streak + ' streak' : '') + (perfectClear ? ' · PERFECT!' : '');
     this.tray[idx] = null;
     if (this.tray.every(t => !t)) this.tray = [this.rand(), this.rand(), this.rand()];
     this.sel = this.tray.findIndex(t => t);

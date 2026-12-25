@@ -199,7 +199,7 @@
   }
   function buildGame(rm) {
     gameMode = rm.mode || 'falling';
-    $('pModePill').textContent = '⇄ ' + (gameMode === 'classic' ? '🧩 Classic 8×8' : '🧱 Falling') + ' · ' + fmt(rm.target);
+    $('pModePill').textContent = '⇄ ' + (gameMode === 'classic' ? '🧩 Classic 8×8' : '🧱 Falling') + ' · ' + fmt(rm.target) + ' lines';
     $('fallWrap').hidden = gameMode !== 'falling';
     $('classicWrap').hidden = gameMode !== 'classic';
     if (gameMode === 'falling') {
