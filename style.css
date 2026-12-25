@@ -270,3 +270,5 @@ header.main h1 span { color:var(--accent); }
 .bb-calc b { color:#ffd94d; }
 .bb-frame.sq { width:min(100%, max(170px, calc(100vh - 356px))); width:min(100%, max(170px, calc(100svh - 356px))); }
 .bb-frame.sq2 { width:min(100%, max(170px, calc(100vh - 396px))); width:min(100%, max(170px, calc(100svh - 396px))); }
+
+html, body { overscroll-behavior:none; }

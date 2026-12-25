@@ -1,5 +1,5 @@
 /* Bingo Buddy service worker — caches the app shell so it installs and loads fast */
-const CACHE = 'bingo-buddy-v23';
+const CACHE = 'bingo-buddy-v24';
 const ASSETS = [
   '/', '/index.html', '/solo.html', '/host.html', '/join.html', '/play.html',
   '/style.css', '/app.js', '/i18n.js', '/theme.js',
