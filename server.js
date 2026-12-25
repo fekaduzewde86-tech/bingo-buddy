@@ -244,7 +244,9 @@ function staticFile(p, res) {
   if (!rel.includes(path.sep) && SERVE_DENY.includes(rel)) { res.writeHead(403); return res.end('Forbidden'); }
   fs.readFile(fp, (err, data) => {
     if (err) { res.writeHead(404); return res.end('Not found'); }
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream' });
+    const hdrs = { 'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream' };
+    if (rel === 'sw.js') hdrs['Cache-Control'] = 'no-cache, no-store, must-revalidate';
+    res.writeHead(200, hdrs);
     res.end(data);
   });
 }
