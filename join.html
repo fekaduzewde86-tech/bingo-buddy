@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Join a Game — Bingo Buddy</title>
+<title>Join a Game — Bingo &amp; Blocks Arena</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -52,6 +52,7 @@
 <script src="app.js"></script>
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
+<script src="wallet-ui.js"></script>
 <script>
   initI18n();
   initTheme();
@@ -97,7 +98,7 @@
     try {
       const r = await fetch('/api/join', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ code, name })
+        body: JSON.stringify({ code, name, token: (window.bbToken ? bbToken() : '') })
       });
       const data = await r.json();
       if (!r.ok) {

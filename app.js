@@ -1,4 +1,4 @@
-/* Bingo Buddy — PWA install + QR sharing helpers */
+/* Bingo & Blocks Arena — PWA install + QR sharing helpers */
 let deferredPrompt = null;
 
 window.addEventListener('beforeinstallprompt', e => {
@@ -22,47 +22,47 @@ function installSteps() {
   const ua = navigator.userAgent || '';
   const am = (localStorage.getItem('bb-lang') || 'en') === 'am';
   if (isStandalone()) return am ? [
-    '✅ Bingo Buddy ዏወድሞ ተጭኗል — አሁን በተጫነው መተግበሪያ ውስጥ ነዎት!',
+    '✅ Bingo & Blocks Arena ዏወድሞ ተጭኗል — አሁን በተጫነው መተግበሪያ ውስጥ ነዎት!',
     'ይህን ቁልፍ እንደገና መጫን አያስፈልግም። በመነሻ ማያዎ ላይ ያለውን አዶ ብቻ ይጠቀሙ።'
   ] : [
-    '✅ Bingo Buddy is already installed — you are inside the installed app!',
-    'No need to install again. Just use the Bingo Buddy icon on your home screen.'
+    '✅ Bingo & Blocks Arena is already installed — you are inside the installed app!',
+    'No need to install again. Just use the Bingo & Blocks Arena icon on your home screen.'
   ];
   if (/iPhone|iPad|iPod/.test(ua)) return am ? [
     '1. ከታች ያለውን Share ቁልፍ (⬆) ይንኩ።',
     '2. ዝርዝሩን ውስጥ «Add to Home Screen» ይምረጡ።',
-    '3. «Add» ይንኩ — Bingo Buddy በመነሻ ማያዎ ላይ ይታያል!'
+    '3. «Add» ይንኩ — Bingo & Blocks Arena በመነሻ ማያዎ ላይ ይታያል!'
   ] : [
     '1. Tap the Share button (⬆) at the bottom.',
     '2. Scroll down and tap "Add to Home Screen".',
-    '3. Tap "Add" — Bingo Buddy appears on your home screen!'
+    '3. Tap "Add" — Bingo & Blocks Arena appears on your home screen!'
   ];
   if (/SamsungBrowser/.test(ua)) return am ? [
     '1. የ Samsung Internet ምናሌውን (⋮ / ≡) በታችኛው ቀኝ ይንኩ።',
     '2. «Add page to» → «Home screen» ይምረጡ።',
-    '3. «Add» ይንኩ — Bingo Buddy በመነሻ ማያዎ ላይ ይታያል!'
+    '3. «Add» ይንኩ — Bingo & Blocks Arena በመነሻ ማያዎ ላይ ይታያል!'
   ] : [
     '1. Tap the Samsung Internet menu (⋮ / ≡) at the bottom-right.',
     '2. Tap "Add page to" → "Home screen".',
-    '3. Tap "Add" — Bingo Buddy appears on your home screen!'
+    '3. Tap "Add" — Bingo & Blocks Arena appears on your home screen!'
   ];
   if (/Firefox|FxiOS/.test(ua)) return am ? [
     '1. የምናሌውን ቁልፍ (⋮) ይንኩ።',
     '2. «Install» ወይም «Add to Home Screen» ይምረጡ።',
-    '3. «Install» ይንኩ — Bingo Buddy በመነሻ ማያዎ ላይ ይታያል!'
+    '3. «Install» ይንኩ — Bingo & Blocks Arena በመነሻ ማያዎ ላይ ይታያል!'
   ] : [
     '1. Tap the menu button (⋮).',
     '2. Tap "Install" or "Add to Home Screen".',
-    '3. Tap "Install" — Bingo Buddy appears on your home screen!'
+    '3. Tap "Install" — Bingo & Blocks Arena appears on your home screen!'
   ];
   return am ? [
     '1. የብ라우ዘር ምናሌውን (⋮) በላይኛው ቀኝ ይንኩ።',
     '2. «Install app» ወይም «Add to Home Screen» ይምረጡ።',
-    '3. «Install» ይንኩ — Bingo Buddy በመነሻ ማያዎ ላይ ይታያል!'
+    '3. «Install» ይንኩ — Bingo & Blocks Arena በመነሻ ማያዎ ላይ ይታያል!'
   ] : [
     '1. Tap the browser menu (⋮) at the top-right.',
     '2. Tap "Install app" or "Add to Home Screen".',
-    '3. Tap "Install" — Bingo Buddy appears on your home screen!'
+    '3. Tap "Install" — Bingo & Blocks Arena appears on your home screen!'
   ];
 }
 

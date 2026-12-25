@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Block Blast Game — Bingo Buddy</title>
+<title>Block Blast Game — Bingo &amp; Blocks Arena</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -51,7 +51,7 @@
     </div>
     <div class="bb-row">
       <a class="bb-pill" href="block-join.html" data-i18n="bbMenu">← Menu</a>
-      <span class="bb-pill grow" id="pModePill">⇄ 🧱 Falling (10K)</span>
+      <span class="bb-pill grow" id="pModePill">⇄ 🧱 Falling (70)</span>
       <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
     </div>
     <div class="bb-score">
@@ -159,7 +159,7 @@
     poll();
   });
 
-  function setMyStats(score, lines, target) {
+  function setMyStats(score, lines, target, st) {
     $('pScore').textContent = fmt(score);
     $('pGoal').textContent = fmt(target);
     $('pLines').textContent = fmt(lines);
@@ -187,8 +187,8 @@
   async function sendScore(score, lines, finished) {
     try { await post('/api/block-score', { code, playerId: pid, score, lines, finished: !!finished }); } catch (e) {}
   }
-  function onScore(score, lines, finished, reached) {
-    setMyStats(score, lines, room ? room.target : 0);
+  function onScore(score, lines, finished, reached, st) {
+    setMyStats(score, lines, room ? room.target : 0, st);
     const now = Date.now();
     if (finished || reached || now - lastSend > 900) { lastSend = now; sendScore(score, lines, finished || reached); }
   }

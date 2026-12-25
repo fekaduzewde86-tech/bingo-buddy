@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Bingo Buddy</title>
+<title>Bingo &amp; Blocks Arena — Games & Wallet</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -26,17 +26,44 @@
     </div>
   </div>
 
+  <div class="panel-box" id="accountBar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;">
+    <span class="hint">👤</span>
+  </div>
+
   <div class="hero">
-    <div class="logo">BINGO <span>BUDDY</span></div>
+    <div class="logo">BINGO <span>&amp; BLOCKS</span></div>
+    <div style="font-weight:900;letter-spacing:6px;font-size:13px;opacity:.85;margin-top:1px;">ARENA</div>
     <p class="tagline" data-i18n="tagline"></p>
+  </div>
+
+  <div class="panel-box">
+    <h3 data-i18n="gamesTitle">🎮 Choose your game</h3>
+
+    <p style="font-weight:900;font-size:18px;margin:8px 0 6px;" data-i18n="bingoGame">🎱 Bingo</p>
+    <div class="mode-row">
+      <a class="btn" href="solo.html" data-i18n="playSolo" style="text-decoration:none;text-align:center;"></a>
+      <a class="btn off" href="host.html" data-i18n="hostShort" style="text-decoration:none;text-align:center;"></a>
+      <a class="btn off" href="join.html" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
+    </div>
+
+    <p style="font-weight:900;font-size:18px;margin:14px 0 6px;" data-i18n="fallingGame">🧱 Block Falling</p>
+    <div class="mode-row">
+      <a class="btn" href="block-solo.html" data-i18n="playFree" style="text-decoration:none;text-align:center;"></a>
+      <a class="btn off" href="block-host.html" data-i18n="hostShort" style="text-decoration:none;text-align:center;"></a>
+      <a class="btn off" href="block-join.html" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
+    </div>
+
+    <p style="font-weight:900;font-size:18px;margin:14px 0 6px;" data-i18n="classicGame">🧩 Block Classic 8×8</p>
+    <div class="mode-row">
+      <a class="btn" href="block-solo.html?mode=classic" data-i18n="playFree" style="text-decoration:none;text-align:center;"></a>
+      <a class="btn off" href="block-host.html?mode=classic" data-i18n="hostShort" style="text-decoration:none;text-align:center;"></a>
+      <a class="btn off" href="block-join.html" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
+    </div>
+    <p class="hint" style="margin-top:8px;" data-i18n="fineprint"></p>
   </div>
 
   <div class="menu">
     <button class="menu-btn" id="installBtn" data-i18n="installApp"></button>
-    <a class="menu-btn primary" href="solo.html" data-i18n="playSolo"></a>
-    <a class="menu-btn" href="host.html" data-i18n="hostGame"></a>
-    <a class="menu-btn" href="join.html" data-i18n="joinGame"></a>
-    <a class="menu-btn" href="block.html" data-i18n="blockGame"></a>
     <button class="menu-btn" id="howtoBtn" data-i18n="howToPlay"></button>
   </div>
 
@@ -59,12 +86,15 @@
     <p data-i18n="howto4"></p>
     <p data-i18n="howto5"></p>
     <p data-i18n="howto6"></p>
+    <p>🧱 <b>Block Falling</b> — slide ◀ ▶, rotate ⟳, drop ⬇. Goal 70.</p>
+    <p>🧩 <b>Block Classic 8×8</b> — tap shape, tap board to place (tap again to rotate). Goal 70.</p>
+    <p data-i18n="blockRules"></p>
   </div>
   <button class="btn" id="howtoClose" style="max-width:260px">✕</button>
 </div>
 
 <div class="overlay" id="installOverlay">
-  <h2 data-i18n="installTitle">📲 Install Bingo Buddy</h2>
+  <h2 data-i18n="installTitle">📲 Install Bingo &amp; Blocks Arena</h2>
   <div class="howto-body" id="installSteps"></div>
   <button class="btn" id="installClose" style="max-width:260px">✕</button>
 </div>
@@ -72,11 +102,13 @@
 <script src="app.js"></script>
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
+<script src="wallet-ui.js"></script>
 <script>
   initI18n();
   initTheme();
   wireInstall();
   wireQr('appQr', 'local:qr-join.png', 220);
+  refreshAccountBar(document.getElementById('accountBar'));
   const ov = document.getElementById('howtoOverlay');
   document.getElementById('howtoBtn').addEventListener('click', () => ov.classList.add('show'));
   document.getElementById('howtoClose').addEventListener('click', () => ov.classList.remove('show'));

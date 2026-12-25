@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Account — Bingo &amp; Blocks Arena</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="topbar">
+    <a class="backlink" href="index.html" data-i18n="backHome"></a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+  </div>
+
+  <div class="hero">
+    <div class="logo">BINGO <span>BUDDY</span></div>
+    <p class="tagline" data-i18n="accountTitle"></p>
+  </div>
+
+  <div class="mode-row">
+    <button class="btn" id="tabSignup" data-i18n="signup"></button>
+    <button class="btn off" id="tabLogin" data-i18n="login"></button>
+  </div>
+
+  <div class="panel-box" id="signupPanel">
+    <label><span data-i18n="namePh"></span><input id="suName" maxlength="30" data-i18n-ph="namePh"></label>
+    <label><span data-i18n="phoneLabel"></span><input id="suPhone" type="tel" maxlength="16" placeholder="09xxxxxxxx"></label>
+    <label><span data-i18n="pinLabel"></span><input id="suPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••"></label>
+    <button class="btn" id="signupBtn" data-i18n="createAccount"></button>
+    <p class="msg" id="suErr" style="color:#e74c3c;"></p>
+  </div>
+
+  <div class="panel-box" id="loginPanel" hidden>
+    <label><span data-i18n="phoneLabel"></span><input id="liPhone" type="tel" maxlength="16" placeholder="09xxxxxxxx"></label>
+    <label><span data-i18n="pinLabel"></span><input id="liPin" type="password" inputmode="numeric" maxlength="6" placeholder="••••"></label>
+    <button class="btn" id="loginBtn" data-i18n="login"></button>
+    <p class="msg" id="liErr" style="color:#e74c3c;"></p>
+  </div>
+
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  if (bbToken()) location.href = 'wallet.html';
+
+  function show(mode) {
+    $('signupPanel').hidden = mode !== 'signup';
+    $('loginPanel').hidden = mode !== 'login';
+    $('tabSignup').classList.toggle('off', mode !== 'signup');
+    $('tabLogin').classList.toggle('off', mode !== 'login');
+  }
+  $('tabSignup').addEventListener('click', () => show('signup'));
+  $('tabLogin').addEventListener('click', () => show('login'));
+  show(new URLSearchParams(location.search).get('mode') === 'login' ? 'login' : 'signup');
+
+  async function post(path, body) {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return { ok: r.ok, data: await r.json() };
+  }
+  $('signupBtn').addEventListener('click', async () => {
+    $('suErr').textContent = '';
+    const { ok, data } = await post('/api/signup', { name: $('suName').value.trim(), phone: $('suPhone').value.trim(), pin: $('suPin').value.trim() });
+    if (!ok) { $('suErr').textContent = data.error === 'phone-exists' ? 'ይህ ስልክ ቀድሞ ተመዝግቧል — Log In ይጫኑ / Phone already registered — tap Log In.' : t('errGeneric'); return; }
+    bbSaveUser(data.token, data.user);
+    location.href = 'wallet.html';
+  });
+  $('loginBtn').addEventListener('click', async () => {
+    $('liErr').textContent = '';
+    const { ok, data } = await post('/api/login', { phone: $('liPhone').value.trim(), pin: $('liPin').value.trim() });
+    if (!ok) { $('liErr').textContent = t('errGeneric'); return; }
+    bbSaveUser(data.token, data.user);
+    location.href = 'wallet.html';
+  });
+</script>
+</body>
+</html>

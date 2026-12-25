@@ -1,7 +1,7 @@
 {
-  "name": "Bingo Buddy",
-  "short_name": "Bingo",
-  "description": "Mobile bingo — play solo, host games, win real prizes.",
+  "name": "Bingo & Blocks Arena",
+  "short_name": "BingoBlocks",
+  "description": "Bingo, Block Falling & Classic 8×8 — play solo, host games, win real prizes with one wallet.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

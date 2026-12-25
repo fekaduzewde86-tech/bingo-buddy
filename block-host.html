@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Host Block Blast — Bingo Buddy</title>
+<title>Host Block Blast — Bingo &amp; Blocks Arena</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -101,7 +101,7 @@
 
   function fillTargets() {
     const mode = $('modeSel').value;
-    const opts = mode === 'classic' ? [10000, 6000, 15000] : [10000, 4500, 6500];
+    const opts = mode === 'classic' ? [70, 100, 150] : [70, 100, 150];
     $('targetSel').innerHTML = opts.map(v => '<option value="' + v + '">' + fmt(v) + ' pts</option>').join('');
   }
   $('modeSel').addEventListener('change', fillTargets);
