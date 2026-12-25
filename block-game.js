@@ -12,16 +12,29 @@
     ctx.arcTo(x, y, x + w, y, r);
     ctx.closePath();
   }
-  function cell(ctx, x, y, s, color, alpha) {
+  function cell(ctx, x, y, s, color, alpha, ghost) {
+    ctx.save();
+    const r = Math.max(2, s * 0.16);
+    if (ghost) { // landing-preview outline blocks (like the reference design)
+      ctx.globalAlpha = 0.14; ctx.fillStyle = color;
+      rr(ctx, x + 1.5, y + 1.5, s - 3, s - 3, r); ctx.fill();
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = color; ctx.lineWidth = Math.max(2, s * 0.07);
+      rr(ctx, x + 2.5, y + 2.5, s - 5, s - 5, r); ctx.stroke();
+      ctx.restore(); return;
+    }
+    if (alpha != null) ctx.globalAlpha = alpha;
+    // glossy 3D block: base + top shine + bottom shade, clipped to rounded block
+    rr(ctx, x + 1.5, y + 1.5, s - 3, s - 3, r); ctx.clip();
+    ctx.fillStyle = color; ctx.fillRect(x, y, s, s);
+    ctx.fillStyle = 'rgba(255,255,255,0.34)'; ctx.fillRect(x, y, s, s * 0.42);
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    rr(ctx, x + s * 0.12, y + s * 0.09, s * 0.36, s * 0.17, s * 0.08); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.20)'; ctx.fillRect(x, y + s * 0.72, s, s * 0.28);
+    ctx.restore();
     ctx.save();
     if (alpha != null) ctx.globalAlpha = alpha;
-    ctx.fillStyle = color;
-    rr(ctx, x + 1, y + 1, s - 2, s - 2, Math.max(2, s * 0.18));
-    ctx.fill();
-    ctx.globalAlpha = (alpha == null ? 1 : alpha) * 0.35;
-    ctx.fillStyle = '#ffffff';
-    rr(ctx, x + 1, y + 1, s - 2, s * 0.38, Math.max(2, s * 0.18));
-    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)'; ctx.lineWidth = Math.max(1, s * 0.04);
+    rr(ctx, x + 2, y + 2, s - 4, s - 4, r); ctx.stroke();
     ctx.restore();
   }
 
@@ -69,7 +82,7 @@
     this.grid = Array.from({ length: this.H }, () => Array(this.W).fill(0));
     this.score = 0; this.lines = 0; this.over = false; this.reached = false; this.running = false;
     this.bag = []; this.cur = null; this.next = this.drawPiece();
-    this.last = 0; this.acc = 0;
+    this.last = 0; this.acc = 0; this.paused = false;
   };
   Falling.prototype.drawPiece = function () {
     if (!this.bag.length) {
@@ -104,7 +117,7 @@
     const step = (t) => {
       if (!this.running) return;
       const dt = t - this.last; this.last = t;
-      if (!this.over && !this.reached) {
+      if (!this.over && !this.reached && !this.paused) {
         this.acc += dt;
         while (this.acc >= this.dropMs()) { this.acc -= this.dropMs(); this.stepDown(false); if (this.over || this.reached) break; }
       }
@@ -114,6 +127,11 @@
     this.raf = requestAnimationFrame(step);
   };
   Falling.prototype.destroy = function () { this.running = false; if (this.raf) cancelAnimationFrame(this.raf); };
+  Falling.prototype.setPaused = function (p) {
+    this.paused = !!p;
+    if (!this.paused) { this.last = performance.now(); this.acc = 0; }
+    this.draw();
+  };
   Falling.prototype.end = function (reached) {
     if (this.over || this.reached) return;
     this.reached = !!reached; this.over = !reached;
@@ -121,7 +139,7 @@
     this.onEnd(reached, this.score, this.lines);
   };
   Falling.prototype.stepDown = function (soft) {
-    if (!this.cur || this.over || this.reached) return;
+    if (!this.cur || this.over || this.reached || this.paused) return;
     if (!this.collide(this.cur.m, this.cur.x, this.cur.y + 1)) {
       this.cur.y++;
       if (soft) { this.score += 1; this.onScore(this.score, this.lines, false, false); }
@@ -147,15 +165,15 @@
     if (this.score >= this.target) { this.end(true); return; }
     this.spawn();
   };
-  Falling.prototype.move = function (dx) { if (this.cur && !this.collide(this.cur.m, this.cur.x + dx, this.cur.y)) this.cur.x += dx; };
+  Falling.prototype.move = function (dx) { if (this.paused) return; if (this.cur && !this.collide(this.cur.m, this.cur.x + dx, this.cur.y)) this.cur.x += dx; };
   Falling.prototype.rotate = function () {
-    if (!this.cur) return;
+    if (!this.cur || this.paused) return;
     const rm = rot(this.cur.m);
     const kicks = [0, -1, 1, -2, 2];
     for (const k of kicks) if (!this.collide(rm, this.cur.x + k, this.cur.y)) { this.cur.m = rm; this.cur.x += k; return; }
   };
   Falling.prototype.hardDrop = function () {
-    if (!this.cur) return;
+    if (!this.cur || this.paused) return;
     let n = 0;
     while (!this.collide(this.cur.m, this.cur.x, this.cur.y + 1)) { this.cur.y++; n++; }
     this.score += n; // hard drop +1 per cell
@@ -178,9 +196,9 @@
   };
   Falling.prototype.draw = function () {
     const ctx = this.ctx, s = this.cell;
-    ctx.fillStyle = 'rgba(255,255,255,.04)';
+    ctx.fillStyle = '#14263c';
     ctx.fillRect(0, 0, this.cv.width, this.cv.height);
-    ctx.strokeStyle = 'rgba(255,255,255,.06)';
+    ctx.strokeStyle = 'rgba(255,255,255,.08)';
     for (let x = 1; x < this.W; x++) { ctx.beginPath(); ctx.moveTo(x * s, 0); ctx.lineTo(x * s, this.cv.height); ctx.stroke(); }
     for (let y = 1; y < this.H; y++) { ctx.beginPath(); ctx.moveTo(0, y * s); ctx.lineTo(this.cv.width, y * s); ctx.stroke(); }
     for (let y = 0; y < this.H; y++) for (let x = 0; x < this.W; x++)
@@ -188,7 +206,7 @@
     if (this.cur && !this.over && !this.reached) {
       const gy = this.ghostY();
       if (gy !== this.cur.y) for (let r = 0; r < this.cur.m.length; r++) for (let c = 0; c < this.cur.m[r].length; c++)
-        if (this.cur.m[r][c]) cell(ctx, (this.cur.x + c) * s, (gy + r) * s, s, COLORS[this.cur.type.c], 0.22);
+        if (this.cur.m[r][c]) cell(ctx, (this.cur.x + c) * s, (gy + r) * s, s, COLORS[this.cur.type.c], 0.22, true);
       for (let r = 0; r < this.cur.m.length; r++) for (let c = 0; c < this.cur.m[r].length; c++)
         if (this.cur.m[r][c] && this.cur.y + r >= 0) cell(ctx, (this.cur.x + c) * s, (this.cur.y + r) * s, s, COLORS[this.cur.type.c], 1);
     }
@@ -330,9 +348,9 @@
   };
   Classic.prototype.draw = function () {
     const ctx = this.ctx, s = this.cell;
-    ctx.fillStyle = 'rgba(255,255,255,.04)';
+    ctx.fillStyle = '#14263c';
     ctx.fillRect(0, 0, this.cv.width, this.cv.height);
-    ctx.strokeStyle = 'rgba(255,255,255,.06)';
+    ctx.strokeStyle = 'rgba(255,255,255,.08)';
     for (let i = 1; i < this.N; i++) {
       ctx.beginPath(); ctx.moveTo(i * s, 0); ctx.lineTo(i * s, this.cv.height); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(0, i * s); ctx.lineTo(this.cv.width, i * s); ctx.stroke();

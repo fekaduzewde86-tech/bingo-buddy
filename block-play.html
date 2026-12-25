@@ -43,30 +43,55 @@
   </div>
 
   <div id="gamePanel" hidden>
-    <div class="block-stats">
-      <div class="stat"><div class="label" data-i18n="scoreWord"></div><div class="value" id="pScore">0</div></div>
-      <div class="stat"><div class="label" data-i18n="linesWord"></div><div class="value" id="pLines">0</div></div>
-      <div class="stat"><div class="label" data-i18n="goalWord"></div><div class="value" id="pGoal">0</div></div>
+    <div class="bb-stage">
+    <div class="bb-appbar">
+      <a class="bb-iconbtn" href="index.html">🏠</a>
+      <div class="bb-title">Block Blast Arena</div>
+      <span class="bb-iconbtn" style="visibility:hidden;">⚙️</span>
     </div>
-    <div class="progress"><div id="pProg"></div></div>
+    <div class="bb-row">
+      <a class="bb-pill" href="block-join.html" data-i18n="bbMenu">← Menu</a>
+      <span class="bb-pill grow" id="pModePill">⇄ 🧱 Falling (10K)</span>
+      <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+    </div>
+    <div class="bb-score">
+      <div class="num"><span class="crown">👑</span><span id="pScore">0</span></div>
+      <div class="bb-goal">
+        <div class="lab"><span data-i18n="goalWord">Goal</span> · Lv.<span id="pLv">1</span></div>
+        <div class="val" id="pGoal">0</div>
+      </div>
+    </div>
+    <div class="bb-bars">
+      <div class="bb-bar"><div class="fill red" id="pBar1Fill"></div><div class="n" id="pBar1Num">0%</div></div>
+      <div class="bb-bar"><div class="fill green" id="pBar2Fill"></div><div class="n" id="pBar2Num">0</div></div>
+      <div class="bb-bar"><div class="fill yellow" id="pBar3Fill"></div><div class="n" id="pBar3Num">1</div></div>
+    </div>
     <div class="block-wrap" id="fallWrap" hidden>
-      <div class="center"><div class="hint">Next</div><canvas id="nextCv" width="96" height="48"></canvas></div>
-      <canvas id="board" class="block-board" width="300" height="600" style="height:min(44vh,460px);width:auto;max-width:94vw;"></canvas>
-      <div class="block-pad">
+      <div class="bb-frame">
+        <canvas id="board" class="bb-board" width="400" height="800"></canvas>
+      </div>
+      <div class="bb-foot">
+        <div><span id="pLines">0</span> <span data-i18n="linesWord">Lines</span> · Lv.<span id="pLv2">1</span></div>
+        <div class="bb-next"><span data-i18n="bbNext">Next:</span><canvas id="nextCv" width="96" height="48"></canvas></div>
+      </div>
+      <div class="bb-pad">
         <button class="pad-btn" data-act="left">◀</button>
-        <button class="pad-btn" data-act="rotate">⟳</button>
+        <button class="pad-btn rot" data-act="rotate">⟳</button>
         <button class="pad-btn" data-act="right">▶</button>
         <button class="pad-btn" data-act="down">▼</button>
-        <button class="pad-btn" data-act="drop">⬇</button>
+        <button class="pad-btn drop" data-act="drop">⬇</button>
       </div>
       <p class="hint center">Swipe on board: ◀ ▶ move · tap = rotate ⟳ · swipe down = drop ⬇</p>
     </div>
     <div class="block-wrap" id="classicWrap" hidden>
-      <canvas id="board8" class="block-board" width="320" height="320" style="height:min(36vh,330px);width:auto;max-width:94vw;"></canvas>
+      <div class="bb-frame">
+        <canvas id="board8" class="bb-board" width="400" height="400"></canvas>
+      </div>
       <div class="tray" id="tray"></div>
       <p class="hint center">Tap a shape → tap the board to place · Tap again to rotate ↻</p>
     </div>
     <p class="hint center" id="gameMsg"></p>
+    </div>
   </div>
 
   <div class="panel-box" id="resultPanel" hidden>
@@ -136,9 +161,28 @@
 
   function setMyStats(score, lines, target) {
     $('pScore').textContent = fmt(score);
-    $('pLines').textContent = fmt(lines);
     $('pGoal').textContent = fmt(target);
-    $('pProg').style.width = Math.min(100, target ? (score / target) * 100 : 0) + '%';
+    $('pLines').textContent = fmt(lines);
+    const lv = Math.floor((lines || 0) / 6) + 1;
+    $('pLv').textContent = lv;
+    $('pLv2').textContent = lv;
+    const pct = target ? Math.min(100, Math.floor((score / target) * 100)) : 0;
+    $('pBar1Fill').style.width = pct + '%';
+    $('pBar1Num').textContent = pct + '%';
+    $('pBar2Fill').style.width = ((lines % 6) / 6 * 100) + '%';
+    $('pBar2Num').textContent = fmt(lines);
+    $('pBar3Fill').style.width = Math.min(100, lv * 12) + '%';
+    $('pBar3Num').textContent = lv;
+  }
+  async function loadBal() {
+    try {
+      const u = (typeof bbUser === 'function') ? bbUser() : null;
+      if (u && u.balance != null) $('balPill').textContent = '💰 ' + fmt(u.balance) + ' ETB';
+      if (typeof bbToken === 'function' && bbToken() && typeof bbMe === 'function') {
+        const me = await bbMe();
+        if (me && me.user) $('balPill').textContent = '💰 ' + fmt(me.user.balance) + ' ETB';
+      }
+    } catch (e) {}
   }
   async function sendScore(score, lines, finished) {
     try { await post('/api/block-score', { code, playerId: pid, score, lines, finished: !!finished }); } catch (e) {}
@@ -156,6 +200,7 @@
   }
   function buildGame(rm) {
     gameMode = rm.mode || 'falling';
+    $('pModePill').textContent = '⇄ ' + (gameMode === 'classic' ? '🧩 Classic 8×8' : '🧱 Falling') + ' · ' + fmt(rm.target);
     $('fallWrap').hidden = gameMode !== 'falling';
     $('classicWrap').hidden = gameMode !== 'classic';
     if (gameMode === 'falling') {
@@ -246,6 +291,7 @@
 
   bbWalletPay('walletPayBtn', () => ({ code, playerId: pid }), () => poll());
   bbBindReceipt('payImgFile', { refEl: 'payRef', msgEl: 'ocrMsg', imgKey: '__payImg', ocrKey: '__payOcr' });
+  loadBal();
   poll();
   pollInt = setInterval(poll, 2000);
 </script>
