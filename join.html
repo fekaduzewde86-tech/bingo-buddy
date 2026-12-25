@@ -67,7 +67,7 @@
     try {
       const r = await fetch('/api/lobby');
       const data = await r.json();
-      const list = data.rooms || [];
+      const list = (data.rooms || []).filter(g => (g.game || 'bingo') === 'bingo');
       $('noGames').style.display = list.length ? 'none' : '';
       $('gameList').innerHTML = list.map(g =>
         '<button class="game-card" data-code="' + g.code + '">' +

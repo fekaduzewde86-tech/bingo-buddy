@@ -208,3 +208,21 @@ header.main h1 span { color:var(--accent); }
 @keyframes tada { 0%{transform:scale(.3) rotate(-10deg); opacity:0} 60%{transform:scale(1.2) rotate(4deg)} 100%{transform:scale(1)} }
 .overlay p { font-size:16px; }
 #confetti { position:fixed; inset:0; pointer-events:none; z-index:49; display:none; }
+
+/* Block Blast */
+.block-wrap { display:flex; flex-direction:column; align-items:center; gap:10px; }
+.block-board { background:rgba(0,0,0,.35); border:1px solid var(--panel-border); border-radius:12px; touch-action:none; max-width:100%; }
+.block-stats { display:flex; gap:8px; width:100%; }
+.block-stats .stat { flex:1; }
+.block-pad { display:flex; gap:8px; width:100%; }
+.pad-btn { flex:1; background:var(--panel); color:var(--text); border:1px solid var(--panel-border); border-radius:12px; padding:16px 0; font-size:22px; font-weight:900; cursor:pointer; touch-action:manipulation; }
+.pad-btn:active { transform:translateY(2px); background:var(--accent); color:var(--accent-ink); }
+.tray { display:flex; gap:10px; width:100%; justify-content:center; }
+.tray-piece { background:rgba(0,0,0,.30); border:2px solid transparent; border-radius:10px; padding:8px; cursor:pointer; }
+.tray-piece.sel { border-color:var(--accent); }
+.tray-piece.used { opacity:.25; pointer-events:none; }
+.mode-row { display:flex; gap:8px; }
+.mode-row .btn { flex:1; }
+.mode-row .btn.off { opacity:.5; }
+.progress { height:14px; background:rgba(0,0,0,.35); border:1px solid var(--panel-border); border-radius:8px; overflow:hidden; width:100%; }
+.progress > div { height:100%; background:var(--accent); width:0%; transition:width .3s; }
