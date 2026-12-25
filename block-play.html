@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Block Blast Game — Bingo Buddy</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="topbar">
+    <a class="backlink" href="block.html">🧱 Block Blast</a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+  </div>
+
+  <div class="panel-box center" id="waitPanel">
+    <h2 id="roomTitle">🧱 Block Blast</h2>
+    <p id="cdText" style="font-weight:900;font-size:18px;margin:8px 0;"></p>
+    <div id="payPanel" hidden style="display:flex;flex-direction:column;gap:10px;margin:10px 0;">
+      <p class="hint" id="paySend" style="font-weight:800;color:var(--text);"></p>
+      <p class="bigcode" id="payNums" style="font-size:20px;letter-spacing:1px;"></p>
+      <button class="btn" id="payBtn"></button>
+    </div>
+    <p class="hint" id="lobbyHint" data-i18n="lobbyHint"></p>
+    <p class="msg" id="msg"></p>
+  </div>
+
+  <div id="gamePanel" hidden>
+    <div class="block-stats">
+      <div class="stat"><div class="label" data-i18n="scoreWord"></div><div class="value" id="pScore">0</div></div>
+      <div class="stat"><div class="label" data-i18n="linesWord"></div><div class="value" id="pLines">0</div></div>
+      <div class="stat"><div class="label" data-i18n="goalWord"></div><div class="value" id="pGoal">0</div></div>
+    </div>
+    <div class="progress"><div id="pProg"></div></div>
+    <div class="block-wrap" id="fallWrap" hidden>
+      <div class="center"><div class="hint">Next</div><canvas id="nextCv" width="96" height="48"></canvas></div>
+      <canvas id="board" class="block-board" width="300" height="600" style="width:min(280px,72vw);height:auto;"></canvas>
+      <div class="block-pad">
+        <button class="pad-btn" data-act="left">◀</button>
+        <button class="pad-btn" data-act="rotate">⟳</button>
+        <button class="pad-btn" data-act="right">▶</button>
+        <button class="pad-btn" data-act="down">▼</button>
+        <button class="pad-btn" data-act="drop">⬇</button>
+      </div>
+    </div>
+    <div class="block-wrap" id="classicWrap" hidden>
+      <canvas id="board8" class="block-board" width="320" height="320" style="width:min(330px,92vw);height:auto;"></canvas>
+      <div class="tray" id="tray"></div>
+      <p class="hint center">Tap a shape → tap the board to place · Tap again to rotate ↻</p>
+    </div>
+    <p class="hint center" id="gameMsg"></p>
+  </div>
+
+  <div class="panel-box" id="resultPanel" hidden>
+    <h2 class="center" id="resTitle"></h2>
+    <p class="center" id="resText" style="font-weight:800;margin:6px 0;"></p>
+    <p class="center" id="resPrize" style="font-weight:900;color:var(--accent);font-size:18px;"></p>
+    <h3 style="margin-top:10px;" data-i18n="players"></h3>
+    <ul class="plist" id="scoreList"></ul>
+    <a class="menu-btn" href="block-join.html" data-i18n="blockJoinBtn" style="margin-top:10px;"></a>
+    <a class="menu-btn" href="index.html" data-i18n="backHome" style="margin-top:8px;"></a>
+  </div>
+
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script src="block-game.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  const fmt = n => (n || 0).toLocaleString('en-US');
+  const q = new URLSearchParams(location.search);
+  const code = (q.get('code') || '').toUpperCase();
+  const pid = q.get('pid') || '';
+  let room = null, game = null, gameMode = null, pollInt = null, lastSend = 0, myFinished = false;
+
+  function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  async function post(path, body) {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    return r.json();
+  }
+
+  function renderPay(rm) {
+    const you = rm.you;
+    const panel = $('payPanel');
+    if (!you) { panel.hidden = true; return; }
+    const isEntry = rm.entryFee > 0;
+    const paid = isEntry ? you.paid : you.tipPaid;
+    const claimed = isEntry ? you.claimed : you.tipClaimed;
+    if (!isEntry && !rm.tipEnabled) { panel.hidden = true; return; }
+    panel.hidden = false;
+    const nums = t('telebirrLabel') + ': ' + rm.payment.telebirr + '   ·   ' + t('cbeLabel') + ': ' + rm.payment.cbe;
+    if (paid) {
+      $('paySend').textContent = isEntry ? t('paidBadge') : t('tipThanks');
+      $('payNums').textContent = '';
+      $('payBtn').textContent = t('paidBadge'); $('payBtn').disabled = true; $('payBtn').style.opacity = '.6';
+    } else if (claimed) {
+      $('paySend').textContent = t('pendingVerify');
+      $('payNums').textContent = '';
+      $('payBtn').textContent = t('payConfirm'); $('payBtn').disabled = true; $('payBtn').style.opacity = '.6';
+    } else {
+      $('paySend').textContent = isEntry ? t('paySend').replace('{fee}', rm.entryFee) : t('optSupportSend').replace('{amt}', rm.tipAmount);
+      $('payNums').textContent = nums;
+      $('payBtn').textContent = isEntry ? t('payConfirm') : t('tipConfirm').replace('{amt}', rm.tipAmount);
+      $('payBtn').disabled = false; $('payBtn').style.opacity = '1';
+    }
+  }
+  $('payBtn').addEventListener('click', async () => {
+    if (!room) return;
+    const path = room.entryFee > 0 ? '/api/pay' : '/api/tip';
+    await post(path, { code, playerId: pid });
+    poll();
+  });
+
+  function setMyStats(score, lines, target) {
+    $('pScore').textContent = fmt(score);
+    $('pLines').textContent = fmt(lines);
+    $('pGoal').textContent = fmt(target);
+    $('pProg').style.width = Math.min(100, target ? (score / target) * 100 : 0) + '%';
+  }
+  async function sendScore(score, lines, finished) {
+    try { await post('/api/block-score', { code, playerId: pid, score, lines, finished: !!finished }); } catch (e) {}
+  }
+  function onScore(score, lines, finished, reached) {
+    setMyStats(score, lines, room ? room.target : 0);
+    const now = Date.now();
+    if (finished || reached || now - lastSend > 900) { lastSend = now; sendScore(score, lines, finished || reached); }
+  }
+  function onEnd(reached, score, lines) {
+    myFinished = true;
+    sendScore(score, lines, true);
+    $('gameMsg').textContent = reached ? t('youReached') : t('waitingPlayers');
+    poll();
+  }
+  function buildGame(rm) {
+    gameMode = rm.mode || 'falling';
+    $('fallWrap').hidden = gameMode !== 'falling';
+    $('classicWrap').hidden = gameMode !== 'classic';
+    if (gameMode === 'falling') {
+      game = new BlockFall($('board'), { target: rm.target, onScore, onEnd, nextCanvas: $('nextCv') });
+    } else {
+      game = new BlockClassic($('board8'), $('tray'), { target: rm.target, onScore, onEnd });
+    }
+    setMyStats(0, 0, rm.target);
+    game.start();
+  }
+
+  function render(rm) {
+    room = rm;
+    $('roomTitle').textContent = '🧱 ' + (rm.name || rm.code) + ' · ' + (rm.mode === 'classic' ? 'Classic 8×8' : 'Falling') + ' · ' + t('goalWord') + ' ' + fmt(rm.target);
+    const remain = Math.max(0, Math.ceil((rm.startsAt - Date.now()) / 1000));
+    if (rm.status === 'lobby') {
+      $('waitPanel').hidden = false; $('gamePanel').hidden = true; $('resultPanel').hidden = true;
+      $('cdText').textContent = rm.players.length < 2 ? t('needTwo') : t('startsIn').replace('{t}', remain + 's');
+      renderPay(rm);
+    } else if (rm.status === 'playing') {
+      $('waitPanel').hidden = true; $('resultPanel').hidden = true; $('gamePanel').hidden = false;
+      if (!game) buildGame(rm);
+      if (myFinished) $('gameMsg').textContent = t('waitingPlayers');
+    } else if (rm.status === 'finished') {
+      $('waitPanel').hidden = true; $('gamePanel').hidden = true; $('resultPanel').hidden = false;
+      if (game && game.destroy) { game.destroy(); game = null; }
+      const sorted = (rm.players || []).slice().sort((a, b) => (b.score || 0) - (a.score || 0));
+      $('scoreList').innerHTML = sorted.map(p =>
+        '<li>' + escapeHtml(p.name) + ' · ' + fmt(p.score) + ' pts · ' + fmt(p.lines) + ' ' + t('linesWord') + (p.finished ? ' ✓' : '') + '</li>'
+      ).join('');
+      if (rm.winner) {
+        const mine = rm.winner.playerId === pid;
+        $('resTitle').textContent = mine ? t('youWon') : '🏁 ' + t('winnerIs').replace('{name}', rm.winner.name);
+        $('resText').textContent = t('finalScore') + ': ' + fmt(rm.winner.score) + ' pts';
+        $('resPrize').textContent = rm.prizePool > 0 ? t('winnerBanner').replace('{name}', rm.winner.name).replace('{prize}', rm.prizePool) : '';
+      } else {
+        $('resTitle').textContent = '🏁 ' + t('gameOverWord');
+        $('resText').textContent = '';
+        $('resPrize').textContent = '';
+      }
+      if (pollInt) { clearInterval(pollInt); pollInt = null; }
+    }
+  }
+
+  async function poll() {
+    try {
+      const r = await fetch('/api/room?code=' + encodeURIComponent(code) + '&playerId=' + encodeURIComponent(pid));
+      if (!r.ok) {
+        $('msg').textContent = t('errRoomNotFound');
+        if (pollInt) { clearInterval(pollInt); pollInt = null; }
+        return;
+      }
+      render(await r.json());
+    } catch (e) { $('msg').textContent = t('errGeneric'); }
+  }
+
+  // falling touch pad (hold to repeat)
+  function hold(el, fn, repeat) {
+    let int = null;
+    const stop = () => { if (int) { clearInterval(int); int = null; } };
+    el.addEventListener('pointerdown', e => { e.preventDefault(); fn(); if (repeat) { stop(); int = setInterval(fn, 80); } });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, stop));
+  }
+  document.querySelectorAll('.pad-btn').forEach(b => {
+    const act = b.dataset.act;
+    hold(b, () => {
+      if (!game || gameMode !== 'falling') return;
+      if (act === 'left') game.move(-1);
+      else if (act === 'right') game.move(1);
+      else if (act === 'rotate') game.rotate();
+      else if (act === 'down') game.stepDown(true);
+      else if (act === 'drop') game.hardDrop();
+    }, act === 'left' || act === 'right' || act === 'down');
+  });
+  document.addEventListener('keydown', e => {
+    if (!game) return;
+    if (gameMode === 'falling') {
+      if (e.key === 'ArrowLeft') { game.move(-1); e.preventDefault(); }
+      else if (e.key === 'ArrowRight') { game.move(1); e.preventDefault(); }
+      else if (e.key === 'ArrowDown') { game.stepDown(true); e.preventDefault(); }
+      else if (e.key === 'ArrowUp' || e.key === 'x' || e.key === 'X') { game.rotate(); e.preventDefault(); }
+      else if (e.key === ' ') { game.hardDrop(); e.preventDefault(); }
+    } else if ((e.key === 'r' || e.key === 'R') && game.rotateSel) {
+      game.rotateSel(game.sel); game.renderTray(); game.draw();
+    }
+  });
+  window.onLangChange = () => { if (room) render(room); };
+
+  poll();
+  pollInt = setInterval(poll, 2000);
+</script>
+</body>
+</html>

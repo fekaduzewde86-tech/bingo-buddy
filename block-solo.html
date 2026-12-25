@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Block Blast Solo — Bingo Buddy</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="topbar">
+    <a class="backlink" href="block.html">🧱 Block Blast</a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+  </div>
+
+  <div class="mode-row">
+    <button class="btn" id="modeFall">🧱 Falling · 10,000</button>
+    <button class="btn off" id="modeClassic">🧩 Classic 8×8 · 10,000</button>
+  </div>
+
+  <div class="block-stats">
+    <div class="stat"><div class="label" data-i18n="scoreWord"></div><div class="value" id="scoreVal">0</div></div>
+    <div class="stat"><div class="label" data-i18n="linesWord"></div><div class="value" id="linesVal">0</div></div>
+    <div class="stat"><div class="label" data-i18n="goalWord"></div><div class="value" id="goalVal">10,000</div></div>
+  </div>
+  <div class="progress"><div id="progFill"></div></div>
+
+  <div class="block-wrap" id="fallWrap">
+    <div class="center"><div class="hint">Next</div><canvas id="nextCv" width="96" height="48"></canvas></div>
+    <canvas id="board" class="block-board" width="300" height="600" style="width:min(280px,72vw);height:auto;"></canvas>
+    <div class="block-pad">
+      <button class="pad-btn" data-act="left">◀</button>
+      <button class="pad-btn" data-act="rotate">⟳</button>
+      <button class="pad-btn" data-act="right">▶</button>
+      <button class="pad-btn" data-act="down">▼</button>
+      <button class="pad-btn" data-act="drop">⬇</button>
+    </div>
+  </div>
+
+  <div class="block-wrap" id="classicWrap" hidden>
+    <canvas id="board8" class="block-board" width="320" height="320" style="width:min(330px,92vw);height:auto;"></canvas>
+    <div class="tray" id="tray"></div>
+    <p class="hint center">Tap a shape → tap the board to place it · Tap the shape again to rotate ↻</p>
+  </div>
+
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <h2 id="endTitle">🏁</h2>
+  <p id="endText" style="font-size:20px;font-weight:800;"></p>
+  <p id="endScore" style="font-size:34px;font-weight:900;color:var(--accent);"></p>
+  <button class="btn" id="againBtn" style="max-width:280px" data-i18n="playAgain"></button>
+  <a class="btn ghost" href="block.html" style="max-width:280px;text-decoration:none;text-align:center;" data-i18n="backHome"></a>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script src="block-game.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  const fmt = n => (n || 0).toLocaleString('en-US');
+  let game = null, mode = 'falling';
+
+  function setStats(score, lines, target) {
+    $('scoreVal').textContent = fmt(score);
+    $('linesVal').textContent = fmt(lines);
+    $('goalVal').textContent = fmt(target);
+    $('progFill').style.width = Math.min(100, (score / target) * 100) + '%';
+  }
+  function onScore(score, lines) { setStats(score, lines, 10000); }
+  function onEnd(reached, score, lines) {
+    $('endTitle').textContent = reached ? t('youReached') : ('🏁 ' + t('gameOverWord'));
+    $('endText').textContent = t('finalScore') + ': ' + fmt(score) + ' · ' + t('linesWord') + ': ' + fmt(lines);
+    $('endScore').textContent = fmt(score);
+    setTimeout(() => $('endOverlay').classList.add('show'), reached ? 350 : 700);
+  }
+  function startGame(m) {
+    mode = m;
+    if (game && game.destroy) game.destroy();
+    $('endOverlay').classList.remove('show');
+    $('modeFall').classList.toggle('off', m !== 'falling');
+    $('modeClassic').classList.toggle('off', m !== 'classic');
+    $('fallWrap').hidden = m !== 'falling';
+    $('classicWrap').hidden = m !== 'classic';
+    if (m === 'falling') {
+      game = new BlockFall($('board'), { target: 10000, onScore, onEnd, nextCanvas: $('nextCv') });
+    } else {
+      game = new BlockClassic($('board8'), $('tray'), { target: 10000, onScore, onEnd });
+    }
+    setStats(0, 0, 10000);
+    game.start();
+  }
+  $('modeFall').addEventListener('click', () => startGame('falling'));
+  $('modeClassic').addEventListener('click', () => startGame('classic'));
+  $('againBtn').addEventListener('click', () => startGame(mode));
+
+  // touch pad (hold to repeat for left/right/down)
+  function hold(el, fn, repeat) {
+    let int = null;
+    const stop = () => { if (int) { clearInterval(int); int = null; } };
+    el.addEventListener('pointerdown', e => { e.preventDefault(); fn(); if (repeat) { stop(); int = setInterval(fn, 80); } });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, stop));
+  }
+  document.querySelectorAll('.pad-btn').forEach(b => {
+    const act = b.dataset.act;
+    hold(b, () => {
+      if (!game || mode !== 'falling') return;
+      if (act === 'left') game.move(-1);
+      else if (act === 'right') game.move(1);
+      else if (act === 'rotate') game.rotate();
+      else if (act === 'down') game.stepDown(true);
+      else if (act === 'drop') game.hardDrop();
+    }, act === 'left' || act === 'right' || act === 'down');
+  });
+
+  document.addEventListener('keydown', e => {
+    if (!game) return;
+    if (mode === 'falling') {
+      if (e.key === 'ArrowLeft') { game.move(-1); e.preventDefault(); }
+      else if (e.key === 'ArrowRight') { game.move(1); e.preventDefault(); }
+      else if (e.key === 'ArrowDown') { game.stepDown(true); e.preventDefault(); }
+      else if (e.key === 'ArrowUp' || e.key === 'x' || e.key === 'X') { game.rotate(); e.preventDefault(); }
+      else if (e.key === ' ') { game.hardDrop(); e.preventDefault(); }
+    } else if ((e.key === 'r' || e.key === 'R') && game.rotateSel) {
+      game.rotateSel(game.sel); game.renderTray(); game.draw();
+    }
+  });
+
+  startGame('falling');
+</script>
+</body>
+</html>
