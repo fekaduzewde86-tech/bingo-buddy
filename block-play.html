@@ -47,7 +47,7 @@
     <div class="progress"><div id="pProg"></div></div>
     <div class="block-wrap" id="fallWrap" hidden>
       <div class="center"><div class="hint">Next</div><canvas id="nextCv" width="96" height="48"></canvas></div>
-      <canvas id="board" class="block-board" width="300" height="600" style="width:min(280px,72vw);height:auto;"></canvas>
+      <canvas id="board" class="block-board" width="300" height="600" style="height:min(44vh,460px);width:auto;max-width:94vw;"></canvas>
       <div class="block-pad">
         <button class="pad-btn" data-act="left">◀</button>
         <button class="pad-btn" data-act="rotate">⟳</button>
@@ -55,9 +55,10 @@
         <button class="pad-btn" data-act="down">▼</button>
         <button class="pad-btn" data-act="drop">⬇</button>
       </div>
+      <p class="hint center">Swipe on board: ◀ ▶ move · tap = rotate ⟳ · swipe down = drop ⬇</p>
     </div>
     <div class="block-wrap" id="classicWrap" hidden>
-      <canvas id="board8" class="block-board" width="320" height="320" style="width:min(330px,92vw);height:auto;"></canvas>
+      <canvas id="board8" class="block-board" width="320" height="320" style="height:min(36vh,330px);width:auto;max-width:94vw;"></canvas>
       <div class="tray" id="tray"></div>
       <p class="hint center">Tap a shape → tap the board to place · Tap again to rotate ↻</p>
     </div>

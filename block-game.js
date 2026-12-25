@@ -45,7 +45,26 @@
     this.onEnd = (opts && opts.onEnd) || function () {};
     this.nextCv = opts && opts.nextCanvas;
     this.reset();
+    this.bindTouch();
   }
+  Falling.prototype.bindTouch = function () {
+    if (!this.cv.addEventListener) return;
+    const self = this;
+    let sx = 0, sy = 0, st = 0, moved = false;
+    this.cv.addEventListener('pointerdown', e => { sx = e.clientX; sy = e.clientY; st = Date.now(); moved = false; });
+    this.cv.addEventListener('pointermove', e => {
+      if (!self.cur || self.over || self.reached) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (Math.abs(dx) > 18) { self.move(dx > 0 ? 1 : -1); sx = e.clientX; moved = true; }
+      else if (dy > 26) { self.stepDown(true); sy = e.clientY; moved = true; }
+    });
+    this.cv.addEventListener('pointerup', e => {
+      if (!self.cur || self.over || self.reached) return;
+      const dy = e.clientY - sy;
+      if (dy > 70) self.hardDrop();
+      else if (!moved && Date.now() - st < 350 && Math.hypot(e.clientX - sx, e.clientY - sy) < 14) self.rotate();
+    });
+  };
   Falling.prototype.reset = function () {
     this.grid = Array.from({ length: this.H }, () => Array(this.W).fill(0));
     this.score = 0; this.lines = 0; this.over = false; this.reached = false; this.running = false;
