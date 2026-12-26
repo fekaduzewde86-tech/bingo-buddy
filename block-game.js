@@ -121,7 +121,7 @@
       if (!this.over && !this.reached && !this.paused) {
         this.acc += dt;
         while (this.acc >= this.dropMs()) { this.acc -= this.dropMs(); this.stepDown(false); if (this.over || this.reached) break; }
-      }
+      } // standard gravity: piece drops exactly 1 cell per tick
       this.draw();
       this.raf = requestAnimationFrame(step);
     };
@@ -214,11 +214,8 @@
       const gy = this.ghostY();
       if (gy !== this.cur.y) for (let r = 0; r < this.cur.m.length; r++) for (let c = 0; c < this.cur.m[r].length; c++)
         if (this.cur.m[r][c]) cell(ctx, (this.cur.x + c) * s, (gy + r) * s, s, COLORS[this.cur.type.c], 0.22, true);
-      // smooth glide: interpolate between cell steps so the piece falls steadily, never in jumps
-      let dy = 0;
-      if (!this.paused && gy !== this.cur.y) dy = Math.min(1, this.acc / this.dropMs()) * s;
       for (let r = 0; r < this.cur.m.length; r++) for (let c = 0; c < this.cur.m[r].length; c++)
-        if (this.cur.m[r][c] && this.cur.y + r >= 0) cell(ctx, (this.cur.x + c) * s, (this.cur.y + r) * s + dy, s, COLORS[this.cur.type.c], 1);
+        if (this.cur.m[r][c] && this.cur.y + r >= 0) cell(ctx, (this.cur.x + c) * s, (this.cur.y + r) * s, s, COLORS[this.cur.type.c], 1);
     }
   };
 
