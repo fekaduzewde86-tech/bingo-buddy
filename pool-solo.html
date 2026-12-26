@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🎱 Pool Solo — Bingo &amp; Blocks Arena</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="bb-stage">
+    <div class="bb-appbar">
+      <a class="bb-iconbtn" href="index.html">🏠</a>
+      <div class="bb-title" data-i18n="poolGame">🎱 Pool · 8-Ball</div>
+      <button class="bb-iconbtn" id="gearBtn">⚙️</button>
+      <select id="themeSel" class="mini-select" style="display:none">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+    </div>
+
+    <div class="bb-row">
+      <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
+      <span class="bb-pill grow" id="pGroupPill">🎱</span>
+      <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+      <button class="bb-pill" id="langBtn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+
+    <div id="poolTurn" style="text-align:center;font-weight:900;font-size:19px;margin:8px 0 2px;min-height:1.4em;"></div>
+    <div id="poolCounts" style="text-align:center;font-weight:800;font-size:15px;margin-bottom:6px;"></div>
+    <canvas id="poolCanvas" class="pool-canvas" width="800" height="400"></canvas>
+    <p class="hint center" id="poolMsg" style="margin-top:6px;min-height:2.4em;font-weight:800;" data-i18n="poolRules"></p>
+    <div class="pool-power">
+      <span data-i18n="powerWord">Power</span>
+      <input type="range" id="powerRange" min="10" max="100" value="60">
+      <span id="powerVal">60</span>
+    </div>
+    <button class="btn" id="shootBtn" data-i18n="shootBtn">🎱 Shoot</button>
+    <button class="btn" id="newBtn" data-i18n="playAgain" style="max-width:260px;margin:6px auto 0;"></button>
+  </div>
+
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <h2 id="endTitle">🏁</h2>
+  <p id="endText" style="font-size:19px;font-weight:800;"></p>
+  <button class="btn" id="againBtn" style="max-width:280px" data-i18n="playAgain"></button>
+  <a class="btn ghost" href="index.html" style="max-width:280px;text-decoration:none;text-align:center;" data-i18n="backHome"></a>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script src="pool-game.js"></script>
+<script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  let balls = null, groups = {}, turn = 'me', aimAngle = 0, animating = false, over = false;
+  let pocketedBy = { me: 0, cpu: 0 };
+
+  /* ---------- canvas drawing ---------- */
+  const CV = $('poolCanvas'), CX = CV.getContext('2d');
+  const M = 28, SX = x => M + (x / 100) * (800 - 2 * M), SY = y => M + (y / 50) * (400 - 2 * M);
+  const RB = (Pool.R / 100) * (800 - 2 * M);
+  function ballColor(id) { return Pool.COLORS[id] || Pool.COLORS[id - 8] || '#fff'; }
+  function drawBall(id, x, y) {
+    const px = SX(x), py = SY(y), r = RB;
+    CX.save();
+    CX.beginPath(); CX.arc(px, py, r, 0, 7); CX.clip();
+    if (id === 0) {
+      CX.fillStyle = '#f8fafc'; CX.fillRect(px - r, py - r, 2 * r, 2 * r);
+      CX.fillStyle = '#dc2626'; CX.beginPath(); CX.arc(px, py - r * 0.45, r * 0.16, 0, 7); CX.fill();
+    } else if (id > 8) {
+      CX.fillStyle = '#f8fafc'; CX.fillRect(px - r, py - r, 2 * r, 2 * r);
+      CX.fillStyle = ballColor(id); CX.fillRect(px - r, py - r * 0.52, 2 * r, r * 1.04);
+    } else {
+      CX.fillStyle = ballColor(id); CX.fillRect(px - r, py - r, 2 * r, 2 * r);
+    }
+    CX.restore();
+    CX.beginPath(); CX.arc(px, py, r, 0, 7);
+    CX.strokeStyle = 'rgba(0,0,0,.35)'; CX.lineWidth = 1.5; CX.stroke();
+    if (id !== 0) {
+      CX.beginPath(); CX.arc(px, py, r * 0.52, 0, 7); CX.fillStyle = '#f8fafc'; CX.fill();
+      CX.fillStyle = '#111827'; CX.font = '900 ' + Math.round(r * 0.62) + 'px sans-serif';
+      CX.textAlign = 'center'; CX.textBaseline = 'middle'; CX.fillText(String(id), px, py + 1);
+    }
+    CX.beginPath(); CX.arc(px - r * 0.35, py - r * 0.4, r * 0.28, 0, 7);
+    CX.fillStyle = 'rgba(255,255,255,.35)'; CX.fill();
+  }
+  function aimInfo(cue, angle, bl) {
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    let tWall = Infinity;
+    if (dx > 0.001) tWall = Math.min(tWall, (100 - Pool.R - cue.x) / dx);
+    if (dx < -0.001) tWall = Math.min(tWall, (Pool.R - cue.x) / dx);
+    if (dy > 0.001) tWall = Math.min(tWall, (50 - Pool.R - cue.y) / dy);
+    if (dy < -0.001) tWall = Math.min(tWall, (Pool.R - cue.y) / dy);
+    let hit = null, tHit = Infinity;
+    for (const b of bl) {
+      if (b.id === 0 || b.pocketed) continue;
+      const ox = cue.x - b.x, oy = cue.y - b.y;
+      const bb = 2 * (ox * dx + oy * dy), cc = ox * ox + oy * oy - (2 * Pool.R) * (2 * Pool.R);
+      const disc = bb * bb - 4 * cc;
+      if (disc < 0) continue;
+      const t = (-bb - Math.sqrt(disc)) / 2;
+      if (t > 0 && t < tHit) { tHit = t; hit = b; }
+    }
+    if (hit && tHit < tWall) return { hx: cue.x + dx * tHit, hy: cue.y + dy * tHit, hit };
+    return { hx: cue.x + dx * tWall, hy: cue.y + dy * tWall, hit: null };
+  }
+  function draw(bl, showAim) {
+    CX.fillStyle = '#5b3a1a'; CX.fillRect(0, 0, 800, 400);
+    CX.fillStyle = '#14663c'; CX.fillRect(M - 14, M - 14, 800 - 2 * (M - 14), 400 - 2 * (M - 14));
+    CX.fillStyle = '#177245'; CX.fillRect(M, M, 800 - 2 * M, 400 - 2 * M);
+    const cue = bl.find(b => b.id === 0);
+    if (showAim && cue && !cue.pocketed) {
+      const a = aimInfo(cue, aimAngle, bl);
+      CX.strokeStyle = 'rgba(255,255,255,.85)'; CX.lineWidth = 3; CX.setLineDash([10, 8]);
+      CX.beginPath(); CX.moveTo(SX(cue.x), SY(cue.y)); CX.lineTo(SX(a.hx), SY(a.hy)); CX.stroke(); CX.setLineDash([]);
+      CX.beginPath(); CX.arc(SX(a.hx), SY(a.hy), RB, 0, 7); CX.strokeStyle = 'rgba(255,255,255,.9)'; CX.lineWidth = 2.5; CX.stroke();
+      if (a.hit) {
+        const vx = a.hit.x - a.hx, vy = a.hit.y - a.hy, vl = Math.hypot(vx, vy) || 1;
+        CX.strokeStyle = '#facc15'; CX.lineWidth = 4;
+        CX.beginPath(); CX.moveTo(SX(a.hit.x), SY(a.hit.y));
+        CX.lineTo(SX(a.hit.x + (vx / vl) * 9), SY(a.hit.y + (vy / vl) * 9)); CX.stroke();
+      }
+    }
+    for (const b of bl) if (!b.pocketed) drawBall(b.id, b.x, b.y);
+    const pr = (Pool.PR / 100) * (800 - 2 * M);
+    for (const [px, py] of Pool.POCKETS) {
+      CX.beginPath(); CX.arc(SX(px), SY(py), pr, 0, 7); CX.fillStyle = '#0a0a0a'; CX.fill();
+      CX.beginPath(); CX.arc(SX(px), SY(py), pr, 0, 7); CX.strokeStyle = '#374151'; CX.lineWidth = 3; CX.stroke();
+    }
+  }
+  function animateFrames(frames, done) {
+    if (!frames || !frames.length) { done && done(); return; }
+    animating = true;
+    const ids = balls.map(b => b.id);
+    const start = performance.now();
+    function step(now) {
+      const idx = Math.floor((now - start) / 33);
+      if (idx >= frames.length) { animating = false; done && done(); return; }
+      draw(frames[idx].map((pos, i) => ({ id: ids[i], x: pos[0], y: pos[1], pocketed: false })), false);
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  /* ---------- game flow ---------- */
+  const groupName = g => g === 'solid' ? t('solidsWord') : g === 'stripe' ? t('stripesWord') : t('openTableWord');
+  function ballName(id) { return id === 8 ? t('eightBallWord') : (id > 8 ? t('stripesWord') : t('solidsWord')) + ' ' + id; }
+  function shotMsg(res, who) {
+    let txt = '🎱 ' + who + ': ';
+    if (res.pocketed.length) txt += res.pocketed.map(ballName).join(', ') + ' ✓ ';
+    if (res.reasons.includes('scratch')) txt += t('poolFoulScratch') + ' ';
+    else if (res.reasons.includes('wrongHit')) txt += t('poolFoulWrong') + ' ';
+    else if (res.reasons.includes('noHit')) txt += t('poolFoulNoHit') + ' ';
+    if (res.assigned) txt += '→ ' + (res.assigned.type === 'solid' ? t('solidsWord') : t('stripesWord'));
+    return txt.trim();
+  }
+  function render() {
+    $('pGroupPill').textContent = '🎱 ' + groupName(groups.me);
+    $('poolTurn').textContent = over ? '🏁 ' + t('gameOverWord') : (turn === 'me' ? t('yourTurn') : t('oppTurn') + ' (CPU)');
+    $('poolCounts').textContent = '⚪ ' + Pool.remaining(balls, 'solid') + ' ' + t('solidsWord') + ' · 🎱 ' + Pool.remaining(balls, 'stripe') + ' ' + t('stripesWord') + ' · 8×' + Pool.remaining(balls, 'eight') + '  —  ' + t('pocketedWord') + ': ' + pocketedBy.me + ' · ' + pocketedBy.cpu;
+    $('shootBtn').disabled = over || turn !== 'me' || animating;
+    $('shootBtn').style.opacity = $('shootBtn').disabled ? '.55' : '1';
+    if (!animating) draw(balls, !over && turn === 'me');
+  }
+  function finish(w) {
+    over = true;
+    render();
+    $('endTitle').textContent = w === 'me' ? t('youWon') : ('🏁 ' + t('winnerIs').replace('{name}', 'CPU'));
+    $('endText').textContent = t('pocketedWord') + ': ' + pocketedBy.me + ' · ' + pocketedBy.cpu;
+    setTimeout(() => $('endOverlay').classList.add('show'), 600);
+  }
+  function doShot(shooter, angle, power) {
+    const sim = Pool.simulateShot(balls, angle, power);
+    animateFrames(sim.frames, () => {
+      const opp = shooter === 'me' ? 'cpu' : 'me';
+      const res = Pool.resolveShot({ balls, groups }, shooter, opp, sim);
+      balls = res.balls; groups = res.groups;
+      pocketedBy[shooter] += res.pocketed.length;
+      $('poolMsg').textContent = shotMsg(res, shooter === 'me' ? t('youWord') : 'CPU');
+      if (res.winnerId) { render(); finish(res.winnerId); return; }
+      turn = res.continueTurn ? shooter : opp;
+      render();
+      if (turn === 'cpu') setTimeout(cpuShot, 650);
+    });
+  }
+  function cpuShot() {
+    if (over) return;
+    const s = Pool.aiChooseShot(balls, groups, 'cpu', 'me');
+    doShot('cpu', s.angle, s.power);
+  }
+  function playerShoot() {
+    if (over || turn !== 'me' || animating) return;
+    doShot('me', aimAngle, (+$('powerRange').value) / 100);
+  }
+  $('shootBtn').addEventListener('click', playerShoot);
+
+  function pointerTable(e) {
+    const rect = CV.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width * 800, py = (e.clientY - rect.top) / rect.height * 400;
+    return { x: (px - M) / (800 - 2 * M) * 100, y: (py - M) / (400 - 2 * M) * 50 };
+  }
+  CV.addEventListener('pointermove', e => {
+    if (over || turn !== 'me' || animating || e.buttons === 0) return;
+    const cue = balls.find(b => b.id === 0);
+    if (!cue || cue.pocketed) return;
+    const p = pointerTable(e);
+    if (Math.hypot(p.x - cue.x, p.y - cue.y) < 2) return;
+    aimAngle = Math.atan2(p.y - cue.y, p.x - cue.x);
+    draw(balls, true);
+  });
+  CV.addEventListener('pointerdown', e => { if (!over && turn === 'me' && !animating) { e.preventDefault(); CV.setPointerCapture(e.pointerId); } });
+  $('powerRange').addEventListener('input', e => { $('powerVal').textContent = e.target.value; });
+
+  function newGame() {
+    balls = Pool.rackBalls(); groups = {}; turn = 'me'; aimAngle = 0; over = false;
+    pocketedBy = { me: 0, cpu: 0 };
+    $('endOverlay').classList.remove('show');
+    $('poolMsg').textContent = t('poolRules');
+    render();
+  }
+  $('againBtn').addEventListener('click', newGame);
+  $('newBtn').addEventListener('click', newGame);
+  $('gearBtn').addEventListener('click', () => {
+    const sel = $('themeSel');
+    const order = ['midnight', 'gold', 'ethiopia'];
+    sel.value = order[(order.indexOf(sel.value) + 1) % order.length];
+    sel.dispatchEvent(new Event('change'));
+  });
+
+  async function loadBal() {
+    try {
+      const fmt = n => (n || 0).toLocaleString('en-US');
+      const u = (typeof bbUser === 'function') ? bbUser() : null;
+      if (u && u.balance != null) $('balPill').textContent = '💰 ' + fmt(u.balance) + ' ETB';
+      if (typeof bbToken === 'function' && bbToken() && typeof bbMe === 'function') {
+        const me = await bbMe();
+        if (me && me.user) $('balPill').textContent = '💰 ' + fmt(me.user.balance) + ' ETB';
+      }
+    } catch (e) {}
+  }
+  window.onLangChange = () => { render(); };
+  loadBal();
+  newGame();
+</script>
+</body>
+</html>

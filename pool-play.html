@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🎱 Pool — Bingo &amp; Blocks Arena</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="topbar">
+    <a class="backlink" href="index.html">🏠</a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+  </div>
+
+  <div class="panel-box center" id="waitPanel">
+    <h2 id="roomTitle">🎱 Pool</h2>
+    <p id="cdText" style="font-weight:900;font-size:18px;margin:8px 0;"></p>
+    <div id="payPanel" hidden style="display:flex;flex-direction:column;gap:10px;margin:10px 0;">
+      <p class="hint" id="paySend" style="font-weight:800;color:var(--text);"></p>
+      <p class="bigcode" id="payNums" style="font-size:20px;letter-spacing:1px;"></p>
+      <input id="payRef" type="text" placeholder="Transaction code (Telebirr/CBE receipt)" style="text-transform:uppercase;">
+      <input id="payImgFile" type="file" accept="image/*">
+      <p class="hint" id="ocrMsg"></p>
+      <button class="btn" id="payBtn"></button>
+      <button class="btn ghost" id="walletPayBtn" data-i18n="payWithBalance" hidden></button>
+    </div>
+    <p class="hint" id="lobbyHint" data-i18n="lobbyHint"></p>
+    <p class="msg" id="msg"></p>
+  </div>
+
+  <div id="gamePanel" hidden>
+    <div class="bb-stage">
+    <div class="bb-appbar">
+      <a class="bb-iconbtn" href="index.html">🏠</a>
+      <div class="bb-title" data-i18n="poolGame">🎱 Pool · 8-Ball</div>
+      <span class="bb-iconbtn" style="visibility:hidden;">⚙️</span>
+    </div>
+    <div class="bb-row">
+      <a class="bb-pill" href="pool-join.html" data-i18n="bbMenu">← Menu</a>
+      <span class="bb-pill grow" id="pGroupPill">🎱</span>
+      <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+    </div>
+    <div id="poolTurn" style="text-align:center;font-weight:900;font-size:19px;margin:8px 0 2px;min-height:1.4em;"></div>
+    <div id="poolCounts" style="text-align:center;font-weight:800;font-size:15px;margin-bottom:6px;"></div>
+    <canvas id="poolCanvas" class="pool-canvas" width="800" height="400"></canvas>
+    <p class="hint center" id="poolMsg" style="margin-top:6px;min-height:2.4em;font-weight:800;"></p>
+    <div class="pool-power">
+      <span data-i18n="powerWord">Power</span>
+      <input type="range" id="powerRange" min="10" max="100" value="60">
+      <span id="powerVal">60</span>
+    </div>
+    <button class="btn" id="shootBtn" data-i18n="shootBtn">🎱 Shoot</button>
+    <button class="btn ghost" id="resignBtn" data-i18n="resignBtn" style="color:#e74c3c;max-width:220px;margin:6px auto 0;">🏳 Resign</button>
+    </div>
+  </div>
+
+  <div class="panel-box" id="resultPanel" hidden>
+    <h2 class="center" id="resTitle"></h2>
+    <p class="center" id="resText" style="font-weight:800;margin:6px 0;"></p>
+    <p class="center" id="resPrize" style="font-weight:900;color:var(--accent);font-size:18px;"></p>
+    <h3 style="margin-top:10px;" data-i18n="players"></h3>
+    <ul class="plist" id="scoreList"></ul>
+    <a class="menu-btn" href="pool-join.html" data-i18n="poolJoinBtn" style="margin-top:10px;"></a>
+    <a class="menu-btn" href="index.html" data-i18n="backHome" style="margin-top:8px;"></a>
+  </div>
+
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script src="pool-game.js"></script>
+<script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  const fmt = n => (n || 0).toLocaleString('en-US');
+  const q = new URLSearchParams(location.search);
+  const code = (q.get('code') || '').toUpperCase();
+  const pid = q.get('pid') || '';
+  let room = null, pollInt = null, aimAngle = 0, animating = false, busy = false, seenSeq = 0, viewBalls = null, viewIds = [];
+
+  function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  async function post(path, body) {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    return r.json();
+  }
+
+  /* ---------- canvas drawing ---------- */
+  const CV = $('poolCanvas'), CX = CV.getContext('2d');
+  const M = 28, SX = x => M + (x / 100) * (800 - 2 * M), SY = y => M + (y / 50) * (400 - 2 * M);
+  const RB = (Pool.R / 100) * (800 - 2 * M);
+  function ballColor(id) { return Pool.COLORS[id] || Pool.COLORS[id - 8] || '#fff'; }
+  function drawBall(id, x, y) {
+    const px = SX(x), py = SY(y), r = RB;
+    CX.save();
+    CX.beginPath(); CX.arc(px, py, r, 0, 7); CX.clip();
+    if (id === 0) {
+      CX.fillStyle = '#f8fafc'; CX.fillRect(px - r, py - r, 2 * r, 2 * r);
+      CX.fillStyle = '#dc2626'; CX.beginPath(); CX.arc(px, py - r * 0.45, r * 0.16, 0, 7); CX.fill();
+    } else if (id > 8) {
+      CX.fillStyle = '#f8fafc'; CX.fillRect(px - r, py - r, 2 * r, 2 * r);
+      CX.fillStyle = ballColor(id); CX.fillRect(px - r, py - r * 0.52, 2 * r, r * 1.04);
+    } else {
+      CX.fillStyle = ballColor(id); CX.fillRect(px - r, py - r, 2 * r, 2 * r);
+    }
+    CX.restore();
+    CX.beginPath(); CX.arc(px, py, r, 0, 7);
+    CX.strokeStyle = 'rgba(0,0,0,.35)'; CX.lineWidth = 1.5; CX.stroke();
+    if (id !== 0) {
+      CX.beginPath(); CX.arc(px, py, r * 0.52, 0, 7); CX.fillStyle = '#f8fafc'; CX.fill();
+      CX.fillStyle = '#111827'; CX.font = '900 ' + Math.round(r * 0.62) + 'px sans-serif';
+      CX.textAlign = 'center'; CX.textBaseline = 'middle'; CX.fillText(String(id), px, py + 1);
+    }
+    CX.beginPath(); CX.arc(px - r * 0.35, py - r * 0.4, r * 0.28, 0, 7);
+    CX.fillStyle = 'rgba(255,255,255,.35)'; CX.fill();
+  }
+  function aimInfo(cue, angle, balls) {
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    let tWall = Infinity;
+    if (dx > 0.001) tWall = Math.min(tWall, (100 - Pool.R - cue.x) / dx);
+    if (dx < -0.001) tWall = Math.min(tWall, (Pool.R - cue.x) / dx);
+    if (dy > 0.001) tWall = Math.min(tWall, (50 - Pool.R - cue.y) / dy);
+    if (dy < -0.001) tWall = Math.min(tWall, (Pool.R - cue.y) / dy);
+    let hit = null, tHit = Infinity;
+    for (const b of balls) {
+      if (b.id === 0 || b.pocketed) continue;
+      const ox = cue.x - b.x, oy = cue.y - b.y;
+      const bb = 2 * (ox * dx + oy * dy), cc = ox * ox + oy * oy - (2 * Pool.R) * (2 * Pool.R);
+      const disc = bb * bb - 4 * cc;
+      if (disc < 0) continue;
+      const t = (-bb - Math.sqrt(disc)) / 2;
+      if (t > 0 && t < tHit) { tHit = t; hit = b; }
+    }
+    if (hit && tHit < tWall) return { hx: cue.x + dx * tHit, hy: cue.y + dy * tHit, hit };
+    return { hx: cue.x + dx * tWall, hy: cue.y + dy * tWall, hit: null };
+  }
+  function draw(balls, showAim) {
+    CX.fillStyle = '#5b3a1a'; CX.fillRect(0, 0, 800, 400);
+    CX.fillStyle = '#14663c'; CX.fillRect(M - 14, M - 14, 800 - 2 * (M - 14), 400 - 2 * (M - 14));
+    CX.fillStyle = '#177245'; CX.fillRect(M, M, 800 - 2 * M, 400 - 2 * M);
+    const cue = balls.find(b => b.id === 0);
+    if (showAim && cue && !cue.pocketed) {
+      const a = aimInfo(cue, aimAngle, balls);
+      CX.strokeStyle = 'rgba(255,255,255,.85)'; CX.lineWidth = 3; CX.setLineDash([10, 8]);
+      CX.beginPath(); CX.moveTo(SX(cue.x), SY(cue.y)); CX.lineTo(SX(a.hx), SY(a.hy)); CX.stroke(); CX.setLineDash([]);
+      CX.beginPath(); CX.arc(SX(a.hx), SY(a.hy), RB, 0, 7); CX.strokeStyle = 'rgba(255,255,255,.9)'; CX.lineWidth = 2.5; CX.stroke();
+      if (a.hit) {
+        const vx = a.hit.x - a.hx, vy = a.hit.y - a.hy, vl = Math.hypot(vx, vy) || 1;
+        CX.strokeStyle = '#facc15'; CX.lineWidth = 4;
+        CX.beginPath(); CX.moveTo(SX(a.hit.x), SY(a.hit.y));
+        CX.lineTo(SX(a.hit.x + (vx / vl) * 9), SY(a.hit.y + (vy / vl) * 9)); CX.stroke();
+      }
+    }
+    for (const b of balls) if (!b.pocketed) drawBall(b.id, b.x, b.y);
+    // pockets drawn last so sunk balls disappear into them
+    const pr = (Pool.PR / 100) * (800 - 2 * M);
+    for (const [px, py] of Pool.POCKETS) {
+      CX.beginPath(); CX.arc(SX(px), SY(py), pr, 0, 7); CX.fillStyle = '#0a0a0a'; CX.fill();
+      CX.beginPath(); CX.arc(SX(px), SY(py), pr, 0, 7); CX.strokeStyle = '#374151'; CX.lineWidth = 3; CX.stroke();
+    }
+  }
+  function animateFrames(frames, ids, done) {
+    if (!frames || !frames.length) { done && done(); return; }
+    animating = true;
+    const start = performance.now();
+    function step(now) {
+      const idx = Math.floor((now - start) / 33);
+      if (idx >= frames.length) { animating = false; done && done(); return; }
+      const balls = frames[idx].map((pos, i) => ({ id: ids[i], x: pos[0], y: pos[1], pocketed: false }));
+      draw(balls, false);
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  /* ---------- aiming ---------- */
+  function pointerTable(e) {
+    const rect = CV.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width * 800, py = (e.clientY - rect.top) / rect.height * 400;
+    return { x: (px - M) / (800 - 2 * M) * 100, y: (py - M) / (400 - 2 * M) * 50 };
+  }
+  function aimingNow() {
+    return room && room.status === 'playing' && room.duel && room.duel.turn === pid && room.duel.players.includes(pid) && !animating && !busy;
+  }
+  CV.addEventListener('pointermove', e => {
+    if (!aimingNow() || e.buttons === 0 || !viewBalls) return;
+    const cue = viewBalls.find(b => b.id === 0);
+    if (!cue || cue.pocketed) return;
+    const p = pointerTable(e);
+    if (Math.hypot(p.x - cue.x, p.y - cue.y) < 2) return;
+    aimAngle = Math.atan2(p.y - cue.y, p.x - cue.x);
+    draw(viewBalls, true);
+  });
+  CV.addEventListener('pointerdown', e => { if (aimingNow()) { e.preventDefault(); CV.setPointerCapture(e.pointerId); } });
+  $('powerRange').addEventListener('input', e => { $('powerVal').textContent = e.target.value; });
+
+  /* ---------- messages ---------- */
+  function ballName(id) {
+    if (id === 8) return t('eightBallWord');
+    return (id > 8 ? t('stripesWord') : t('solidsWord')) + ' ' + id;
+  }
+  function shotMsg(result, shooterName) {
+    const mine = result.shooterId === pid;
+    let txt = '🎱 ' + shooterName + ': ';
+    if (result.pocketed && result.pocketed.length) txt += result.pocketed.map(ballName).join(', ') + ' ✓ ';
+    if (result.reasons && result.reasons.includes('scratch')) txt += t('poolFoulScratch') + ' ';
+    else if (result.reasons && result.reasons.includes('wrongHit')) txt += t('poolFoulWrong') + ' ';
+    else if (result.reasons && result.reasons.includes('noHit')) txt += t('poolFoulNoHit') + ' ';
+    if (result.assigned) txt += '→ ' + (mine ? t('youWord') + ': ' : '') + (result.assigned.type === 'solid' ? t('solidsWord') : t('stripesWord'));
+    return txt.trim();
+  }
+
+  $('shootBtn').addEventListener('click', async () => {
+    if (!aimingNow()) return;
+    busy = true; $('shootBtn').disabled = true;
+    const power = (+$('powerRange').value) / 100;
+    const res = await post('/api/pool-shot', { code, playerId: pid, angle: aimAngle, power });
+    if (!res || !res.ok) { busy = false; $('shootBtn').disabled = false; $('poolMsg').textContent = t('errGeneric'); return; }
+    seenSeq = res.result.seq;
+    const ids = (room && room.duel ? room.duel.balls : []).map(b => b.id);
+    animateFrames(res.frames, ids.length ? ids : viewIds, () => {
+      busy = false; $('shootBtn').disabled = false;
+      $('poolMsg').textContent = shotMsg(res.result, t('youWord'));
+      poll();
+    });
+  });
+  $('resignBtn').addEventListener('click', async () => {
+    if (!room || room.status !== 'playing') return;
+    await post('/api/pool-resign', { code, playerId: pid });
+    poll();
+  });
+
+  function renderPay(rm) {
+    const you = rm.you;
+    const panel = $('payPanel');
+    if (!you) { panel.hidden = true; return; }
+    const isEntry = rm.entryFee > 0;
+    const paid = isEntry ? you.paid : you.tipPaid;
+    const claimed = isEntry ? you.claimed : you.tipClaimed;
+    if (!isEntry && !rm.tipEnabled) { panel.hidden = true; return; }
+    panel.hidden = false;
+    const nums = t('telebirrLabel') + ': ' + rm.payment.telebirr + '   ·   ' + t('cbeLabel') + ': ' + rm.payment.cbe;
+    if (paid) {
+      $('paySend').textContent = isEntry ? t('paidBadge') : t('tipThanks');
+      $('payNums').textContent = '';
+      $('payBtn').textContent = t('paidBadge'); $('payBtn').disabled = true; $('payBtn').style.opacity = '.6';
+    } else if (claimed) {
+      $('paySend').textContent = t('pendingVerify');
+      $('payNums').textContent = '';
+      $('payBtn').textContent = t('payConfirm'); $('payBtn').disabled = true; $('payBtn').style.opacity = '.6';
+    } else {
+      $('paySend').textContent = isEntry ? t('paySend').replace('{fee}', rm.entryFee) : t('optSupportSend').replace('{amt}', rm.tipAmount);
+      $('payNums').textContent = nums;
+      $('payBtn').textContent = isEntry ? t('payConfirm') : t('tipConfirm').replace('{amt}', rm.tipAmount);
+      $('payBtn').disabled = false; $('payBtn').style.opacity = '1';
+    }
+  }
+  $('payBtn').addEventListener('click', async () => {
+    if (!room) return;
+    const path = room.entryFee > 0 ? '/api/pay' : '/api/tip';
+    await post(path, { code, playerId: pid, ref: ($('payRef') ? $('payRef').value.trim() : ''), img: window.__payImg || '', ocr: window.__payOcr || '' });
+    poll();
+  });
+
+  async function loadBal() {
+    try {
+      const u = (typeof bbUser === 'function') ? bbUser() : null;
+      if (u && u.balance != null) $('balPill').textContent = '💰 ' + fmt(u.balance) + ' ETB';
+      if (typeof bbToken === 'function' && bbToken() && typeof bbMe === 'function') {
+        const me = await bbMe();
+        if (me && me.user) $('balPill').textContent = '💰 ' + fmt(me.user.balance) + ' ETB';
+      }
+    } catch (e) {}
+  }
+
+  const groupName = g => g === 'solid' ? t('solidsWord') : g === 'stripe' ? t('stripesWord') : t('openTableWord');
+  function render(rm) {
+    room = rm;
+    $('roomTitle').textContent = '🎱 ' + (rm.name || rm.code) + ' · Pool';
+    const remain = Math.max(0, Math.ceil((rm.startsAt - Date.now()) / 1000));
+    if (rm.status === 'lobby') {
+      $('waitPanel').hidden = false; $('gamePanel').hidden = true; $('resultPanel').hidden = true;
+      $('cdText').textContent = rm.players.length < 2 ? t('needTwo') : t('startsIn').replace('{t}', remain + 's');
+      renderPay(rm);
+    } else if (rm.status === 'playing' || rm.status === 'finished') {
+      const duel = rm.duel;
+      const isDuelist = duel && duel.players.includes(pid);
+      if (rm.status === 'playing') {
+        $('waitPanel').hidden = true; $('resultPanel').hidden = true; $('gamePanel').hidden = false;
+        viewBalls = duel.balls; viewIds = duel.balls.map(b => b.id);
+        const myTurn = duel.turn === pid;
+        $('pGroupPill').textContent = '🎱 ' + groupName(duel.groups[pid]);
+        $('poolTurn').textContent = !isDuelist ? '👁 ' + t('spectatorWord') : (myTurn ? t('yourTurn') : t('oppTurn'));
+        $('poolCounts').textContent = '⚪ ' + Pool.remaining(duel.balls, 'solid') + ' ' + t('solidsWord') + ' · 🎱 ' + Pool.remaining(duel.balls, 'stripe') + ' ' + t('stripesWord') + ' · 8×' + Pool.remaining(duel.balls, 'eight');
+        $('shootBtn').disabled = !myTurn || animating || busy;
+        $('shootBtn').style.opacity = $('shootBtn').disabled ? '.55' : '1';
+        $('resignBtn').style.display = isDuelist ? '' : 'none';
+        if (!animating) draw(viewBalls, myTurn && isDuelist);
+        // opponent shot animation
+        if (duel.lastShot && duel.lastShot.seq !== seenSeq) {
+          const seq = duel.lastShot.seq, shooterId = duel.lastShot.shooterId;
+          seenSeq = seq;
+          if (shooterId !== pid && !animating) {
+            busy = true;
+            fetch('/api/pool-shot?code=' + encodeURIComponent(code) + '&playerId=' + encodeURIComponent(pid) + '&seq=' + seq)
+              .then(r => r.json())
+              .then(d => {
+                const shooter = (rm.players || []).find(p => p.id === shooterId);
+                animateFrames(d.frames, viewIds, () => {
+                  busy = false;
+                  $('poolMsg').textContent = shotMsg(d.result, shooter ? escapeHtml(shooter.name) : '?');
+                  poll();
+                });
+              })
+              .catch(() => { busy = false; });
+          }
+        }
+      } else {
+        $('waitPanel').hidden = true; $('gamePanel').hidden = true; $('resultPanel').hidden = false;
+        if (duel) draw(duel.balls, false);
+        $('scoreList').innerHTML = (rm.players || []).map(p => {
+          const g = duel ? duel.groups[p.id] : null;
+          const sc = p.score || 0;
+          return '<li>🎱 ' + escapeHtml(p.name) + ' · ' + groupName(g) + ' · ' + t('pocketedWord') + ' ' + sc + (p.paid ? ' ✓' : '') + '</li>';
+        }).join('');
+        if (rm.winner) {
+          const mine = rm.winner.playerId === pid;
+          $('resTitle').textContent = mine ? t('youWon') : '🏁 ' + t('winnerIs').replace('{name}', rm.winner.name);
+          $('resText').textContent = t('pocketedWord') + ': ' + fmt(rm.winner.score || 0);
+          $('resPrize').textContent = rm.prizePool > 0 ? t('winnerBanner').replace('{name}', rm.winner.name).replace('{prize}', rm.prizePool) : '';
+        } else {
+          $('resTitle').textContent = '🤝 ' + t('gameOverWord');
+          $('resText').textContent = ''; $('resPrize').textContent = '';
+        }
+        if (pollInt) { clearInterval(pollInt); pollInt = null; }
+      }
+    }
+  }
+
+  async function poll() {
+    try {
+      const r = await fetch('/api/room?code=' + encodeURIComponent(code) + '&playerId=' + encodeURIComponent(pid));
+      if (!r.ok) {
+        $('msg').textContent = t('errRoomNotFound');
+        if (pollInt) { clearInterval(pollInt); pollInt = null; }
+        return;
+      }
+      render(await r.json());
+    } catch (e) { $('msg').textContent = t('errGeneric'); }
+  }
+
+  window.onLangChange = () => { if (room) render(room); };
+  bbWalletPay('walletPayBtn', () => ({ code, playerId: pid }), () => poll());
+  bbBindReceipt('payImgFile', { refEl: 'payRef', msgEl: 'ocrMsg', imgKey: '__payImg', ocrKey: '__payOcr' });
+  loadBal();
+  poll();
+  pollInt = setInterval(poll, 1500);
+</script>
+</body>
+</html>
