@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Snake Solo — Bingo &amp; Blocks Arena</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#1d3a5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="bb-stage">
+    <div class="bb-appbar">
+      <a class="bb-iconbtn" href="index.html">🏠</a>
+      <div class="bb-title" data-i18n="snakeGame">🐍 Snake</div>
+      <button class="bb-iconbtn" id="gearBtn">⚙️</button>
+      <select id="themeSel" class="mini-select" style="display:none">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+    </div>
+
+    <div class="bb-row">
+      <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
+      <span class="bb-pill grow">🎯 <span data-i18n="goalWord">Goal</span> 25 · 🐍 Snake</span>
+      <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+      <button class="bb-pill" id="langBtn" data-i18n="langBtn">አማርኛ</button>
+      <button class="bb-iconbtn" id="pauseBtn" style="width:38px;height:38px;">⏸</button>
+    </div>
+
+    <div class="bb-score">
+      <div class="num"><span class="crown">👑</span><span id="scoreVal">0</span></div>
+      <div class="bb-goal">
+        <div class="lab"><span data-i18n="goalWord">Goal</span> · Lv.<span id="lvVal">1</span></div>
+        <div class="val" id="goalVal">25</div>
+      </div>
+    </div>
+
+    <div class="bb-bars">
+      <div class="bb-bar"><div class="fill red" id="bar1Fill"></div><div class="n" id="bar1Num">0%</div></div>
+      <div class="bb-bar"><div class="fill green" id="bar2Fill"></div><div class="n" id="bar2Num">0</div></div>
+      <div class="bb-bar"><div class="fill yellow" id="bar3Fill"></div><div class="n" id="bar3Num">3</div></div>
+    </div>
+
+    <div class="bb-frame sq">
+      <canvas id="board" class="bb-board" width="320" height="320"></canvas>
+      <div class="bb-paused" id="pauseOverlay" hidden>
+        <div data-i18n="bbPaused">⏸ Paused</div>
+        <button class="bb-pill" id="resumeBtn" data-i18n="bbResume">▶ Resume</button>
+      </div>
+    </div>
+    <div class="bb-foot">
+      <div><span data-i18n="lengthWord">Length</span> <span id="lenVal">3</span> · Lv.<span id="lvVal2">1</span></div>
+      <div class="bb-next">🍎 ×<span id="leftVal">25</span></div>
+    </div>
+    <div class="snake-pad">
+      <button class="pad-btn" data-dir="left" style="grid-column:1;">◀</button>
+      <button class="pad-btn" data-dir="up" style="grid-column:2;">▲</button>
+      <button class="pad-btn" data-dir="right" style="grid-column:3;">▶</button>
+      <button class="pad-btn" data-dir="down" style="grid-column:2;grid-row:2;">▼</button>
+    </div>
+  </div>
+
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <h2 id="endTitle">🏁</h2>
+  <p id="endText" style="font-size:20px;font-weight:800;"></p>
+  <p id="endScore" style="font-size:34px;font-weight:900;color:var(--accent);"></p>
+  <button class="btn" id="againBtn" style="max-width:280px" data-i18n="playAgain"></button>
+  <a class="btn ghost" href="index.html" style="max-width:280px;text-decoration:none;text-align:center;" data-i18n="backHome"></a>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script src="snake-game.js"></script>
+<script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  const fmt = n => (n || 0).toLocaleString('en-US');
+  const GOAL = 25;
+  let game = null, paused = false;
+
+  function setStats(foods, len) {
+    $('scoreVal').textContent = fmt(foods);
+    $('goalVal').textContent = fmt(GOAL);
+    $('lenVal').textContent = fmt(len);
+    $('leftVal').textContent = fmt(Math.max(0, GOAL - foods));
+    const lv = 1 + Math.floor((foods || 0) / 5);
+    $('lvVal').textContent = lv;
+    $('lvVal2').textContent = lv;
+    const pct = Math.min(100, Math.floor((foods / GOAL) * 100));
+    $('bar1Fill').style.width = pct + '%';
+    $('bar1Num').textContent = pct + '%';
+    $('bar2Fill').style.width = pct + '%';
+    $('bar2Num').textContent = fmt(foods);
+    $('bar3Fill').style.width = Math.min(100, (len || 3) * 4) + '%';
+    $('bar3Num').textContent = fmt(len);
+  }
+  function onScore(foods, len) { setStats(foods, len); }
+  function onEnd(reached, foods, len) {
+    $('endTitle').textContent = reached ? t('youReached') : ('🏁 ' + t('gameOverWord'));
+    $('endText').textContent = t('finalScore') + ': ' + fmt(foods) + ' ' + t('foodsWord') + ' · ' + t('lengthWord') + ': ' + fmt(len);
+    $('endScore').textContent = fmt(foods);
+    setTimeout(() => $('endOverlay').classList.add('show'), reached ? 350 : 700);
+  }
+  function setPaused(p) {
+    paused = !!p;
+    if (game && game.setPaused) game.setPaused(paused);
+    $('pauseOverlay').hidden = !paused;
+    $('pauseBtn').textContent = paused ? '▶' : '⏸';
+  }
+  function startGame() {
+    if (game && game.destroy) game.destroy();
+    paused = false;
+    $('endOverlay').classList.remove('show');
+    $('pauseOverlay').hidden = true;
+    $('pauseBtn').textContent = '⏸';
+    game = new SnakeGame($('board'), { target: GOAL, onScore, onEnd });
+    setStats(0, 3);
+    game.start();
+  }
+  $('againBtn').addEventListener('click', startGame);
+  $('pauseBtn').addEventListener('click', () => setPaused(!paused));
+  $('resumeBtn').addEventListener('click', () => setPaused(false));
+  $('gearBtn').addEventListener('click', () => {
+    const sel = $('themeSel');
+    const order = ['midnight', 'gold', 'ethiopia'];
+    sel.value = order[(order.indexOf(sel.value) + 1) % order.length];
+    sel.dispatchEvent(new Event('change'));
+  });
+
+  async function loadBal() {
+    try {
+      const u = (typeof bbUser === 'function') ? bbUser() : null;
+      if (u && u.balance != null) $('balPill').textContent = '💰 ' + fmt(u.balance) + ' ETB';
+      if (typeof bbToken === 'function' && bbToken() && typeof bbMe === 'function') {
+        const me = await bbMe();
+        if (me && me.user) $('balPill').textContent = '💰 ' + fmt(me.user.balance) + ' ETB';
+      }
+    } catch (e) {}
+  }
+
+  const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  document.querySelectorAll('.snake-pad .pad-btn').forEach(b => {
+    const d = DIRS[b.dataset.dir];
+    if (!d) return;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); if (game && !paused) game.setDir(d[0], d[1]); });
+  });
+  document.addEventListener('keydown', e => {
+    if (!game) return;
+    const k = e.key;
+    if (k === 'p' || k === 'P') { setPaused(!paused); return; }
+    if (paused) return;
+    if (k === 'ArrowUp' || k === 'w' || k === 'W') { game.setDir(0, -1); e.preventDefault(); }
+    else if (k === 'ArrowDown' || k === 's' || k === 'S') { game.setDir(0, 1); e.preventDefault(); }
+    else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { game.setDir(-1, 0); e.preventDefault(); }
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { game.setDir(1, 0); e.preventDefault(); }
+  });
+
+  loadBal();
+  startGame();
+</script>
+</body>
+</html>

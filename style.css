@@ -273,3 +273,8 @@ header.main h1 span { color:var(--accent); }
 
 html, body { overscroll-behavior:none; }
 .msg { min-height:1.3em; } /* reserve message line — no jump when text appears */
+
+/* ---- Snake D-pad ---- */
+.snake-pad { display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(2,auto); gap:8px; max-width:320px; margin:8px auto 0; width:100%; }
+.snake-pad .pad-btn { background:#16283f; color:#fff; border:1px solid rgba(255,255,255,.22); border-radius:14px; padding:14px 0; font-size:22px; font-weight:900; cursor:pointer; touch-action:manipulation; font-family:inherit; }
+.snake-pad .pad-btn:active { transform:translateY(2px) scale(.98); background:#16a34a; }

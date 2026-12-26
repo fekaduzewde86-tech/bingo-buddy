@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Snake Game — Bingo &amp; Blocks Arena</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="topbar">
+    <a class="backlink" href="block.html">🧱 Block Blast</a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+  </div>
+
+  <div class="panel-box center" id="waitPanel">
+    <h2 id="roomTitle">🧱 Block Blast</h2>
+    <p id="cdText" style="font-weight:900;font-size:18px;margin:8px 0;"></p>
+    <div id="payPanel" hidden style="display:flex;flex-direction:column;gap:10px;margin:10px 0;">
+      <p class="hint" id="paySend" style="font-weight:800;color:var(--text);"></p>
+      <p class="bigcode" id="payNums" style="font-size:20px;letter-spacing:1px;"></p>
+      <input id="payRef" type="text" placeholder="Transaction code (Telebirr/CBE receipt)" style="text-transform:uppercase;">
+      <input id="payImgFile" type="file" accept="image/*">
+      <p class="hint" id="ocrMsg"></p>
+      <button class="btn" id="payBtn"></button>
+      <button class="btn ghost" id="walletPayBtn" data-i18n="payWithBalance" hidden></button>
+    </div>
+    <p class="hint" id="lobbyHint" data-i18n="lobbyHint"></p>
+    <p class="msg" id="msg"></p>
+  </div>
+
+  <div id="gamePanel" hidden>
+    <div class="bb-stage">
+    <div class="bb-appbar">
+      <a class="bb-iconbtn" href="index.html">🏠</a>
+      <div class="bb-title">🐍 Snake</div>
+      <span class="bb-iconbtn" style="visibility:hidden;">⚙️</span>
+    </div>
+    <div class="bb-row">
+      <a class="bb-pill" href="block-join.html" data-i18n="bbMenu">← Menu</a>
+      <span class="bb-pill grow" id="pModePill">🐍 Snake · 25 foods</span>
+      <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+    </div>
+    <div class="bb-score">
+      <div class="num"><span class="crown">👑</span><span id="pScore">0</span></div>
+      <div class="bb-goal">
+        <div class="lab"><span data-i18n="goalWord">Goal</span> · Lv.<span id="pLv">1</span></div>
+        <div class="val" id="pGoal">0</div>
+      </div>
+    </div>
+    <div class="bb-bars">
+      <div class="bb-bar"><div class="fill red" id="pBar1Fill"></div><div class="n" id="pBar1Num">0%</div></div>
+      <div class="bb-bar"><div class="fill green" id="pBar2Fill"></div><div class="n" id="pBar2Num">0</div></div>
+      <div class="bb-bar"><div class="fill yellow" id="pBar3Fill"></div><div class="n" id="pBar3Num">1</div></div>
+    </div>
+    <div class="block-wrap" id="snakeWrap">
+      <div class="bb-frame sq2">
+        <canvas id="board" class="bb-board" width="320" height="320"></canvas>
+      </div>
+      <div class="bb-foot">
+        <div><span data-i18n="lengthWord">Length</span> <span id="pLen">3</span> · Lv.<span id="pLv2">1</span></div>
+        <div class="bb-next">🍎 ×<span id="pLeft">25</span></div>
+      </div>
+      <div class="snake-pad">
+        <button class="pad-btn" data-dir="left" style="grid-column:1;">◀</button>
+        <button class="pad-btn" data-dir="up" style="grid-column:2;">▲</button>
+        <button class="pad-btn" data-dir="right" style="grid-column:3;">▶</button>
+        <button class="pad-btn" data-dir="down" style="grid-column:2;grid-row:2;">▼</button>
+      </div>
+    </div>
+    <p class="hint center" id="gameMsg"></p>
+    </div>
+  </div>
+
+  <div class="panel-box" id="resultPanel" hidden>
+    <h2 class="center" id="resTitle"></h2>
+    <p class="center" id="resText" style="font-weight:800;margin:6px 0;"></p>
+    <p class="center" id="resPrize" style="font-weight:900;color:var(--accent);font-size:18px;"></p>
+    <h3 style="margin-top:10px;" data-i18n="players"></h3>
+    <ul class="plist" id="scoreList"></ul>
+    <a class="menu-btn" href="block-join.html" data-i18n="blockJoinBtn" style="margin-top:10px;"></a>
+    <a class="menu-btn" href="index.html" data-i18n="backHome" style="margin-top:8px;"></a>
+  </div>
+
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script src="snake-game.js"></script>
+<script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  const fmt = n => (n || 0).toLocaleString('en-US');
+  const q = new URLSearchParams(location.search);
+  const code = (q.get('code') || '').toUpperCase();
+  const pid = q.get('pid') || '';
+  let room = null, game = null, gameMode = null, pollInt = null, lastSend = 0, myFinished = false;
+
+  function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  async function post(path, body) {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    return r.json();
+  }
+
+  function renderPay(rm) {
+    const you = rm.you;
+    const panel = $('payPanel');
+    if (!you) { panel.hidden = true; return; }
+    const isEntry = rm.entryFee > 0;
+    const paid = isEntry ? you.paid : you.tipPaid;
+    const claimed = isEntry ? you.claimed : you.tipClaimed;
+    if (!isEntry && !rm.tipEnabled) { panel.hidden = true; return; }
+    panel.hidden = false;
+    const nums = t('telebirrLabel') + ': ' + rm.payment.telebirr + '   ·   ' + t('cbeLabel') + ': ' + rm.payment.cbe;
+    if (paid) {
+      $('paySend').textContent = isEntry ? t('paidBadge') : t('tipThanks');
+      $('payNums').textContent = '';
+      $('payBtn').textContent = t('paidBadge'); $('payBtn').disabled = true; $('payBtn').style.opacity = '.6';
+    } else if (claimed) {
+      $('paySend').textContent = t('pendingVerify');
+      $('payNums').textContent = '';
+      $('payBtn').textContent = t('payConfirm'); $('payBtn').disabled = true; $('payBtn').style.opacity = '.6';
+    } else {
+      $('paySend').textContent = isEntry ? t('paySend').replace('{fee}', rm.entryFee) : t('optSupportSend').replace('{amt}', rm.tipAmount);
+      $('payNums').textContent = nums;
+      $('payBtn').textContent = isEntry ? t('payConfirm') : t('tipConfirm').replace('{amt}', rm.tipAmount);
+      $('payBtn').disabled = false; $('payBtn').style.opacity = '1';
+    }
+  }
+  $('payBtn').addEventListener('click', async () => {
+    if (!room) return;
+    const path = room.entryFee > 0 ? '/api/pay' : '/api/tip';
+    await post(path, { code, playerId: pid, ref: ($('payRef') ? $('payRef').value.trim() : ''), img: window.__payImg || '', ocr: window.__payOcr || '' });
+    poll();
+  });
+
+  function setMyStats(foods, len, target) {
+    $('pScore').textContent = fmt(foods);
+    $('pGoal').textContent = fmt(target);
+    $('pLen').textContent = fmt(len);
+    $('pLeft').textContent = fmt(Math.max(0, (target || 0) - (foods || 0)));
+    const lv = 1 + Math.floor((foods || 0) / 5);
+    $('pLv').textContent = lv;
+    $('pLv2').textContent = lv;
+    const pct = target ? Math.min(100, Math.floor((foods / target) * 100)) : 0;
+    $('pBar1Fill').style.width = pct + '%';
+    $('pBar1Num').textContent = pct + '%';
+    $('pBar2Fill').style.width = pct + '%';
+    $('pBar2Num').textContent = fmt(foods);
+    $('pBar3Fill').style.width = Math.min(100, (len || 3) * 4) + '%';
+    $('pBar3Num').textContent = fmt(len);
+  }
+  async function loadBal() {
+    try {
+      const u = (typeof bbUser === 'function') ? bbUser() : null;
+      if (u && u.balance != null) $('balPill').textContent = '💰 ' + fmt(u.balance) + ' ETB';
+      if (typeof bbToken === 'function' && bbToken() && typeof bbMe === 'function') {
+        const me = await bbMe();
+        if (me && me.user) $('balPill').textContent = '💰 ' + fmt(me.user.balance) + ' ETB';
+      }
+    } catch (e) {}
+  }
+  async function sendScore(score, lines, finished) {
+    try { await post('/api/block-score', { code, playerId: pid, score, lines, finished: !!finished }); } catch (e) {}
+  }
+  function onScore(foods, len, finished, reached) {
+    setMyStats(foods, len, room ? room.target : 0);
+    const now = Date.now();
+    if (finished || reached || now - lastSend > 900) { lastSend = now; sendScore(foods, foods, finished || reached); }
+  }
+  function onEnd(reached, foods, len) {
+    myFinished = true;
+    sendScore(foods, foods, true);
+    $('gameMsg').textContent = reached ? t('youReached') : t('waitingPlayers');
+    poll();
+  }
+  function buildGame(rm) {
+    gameMode = 'snake';
+    $('pModePill').textContent = '🐍 Snake · ' + fmt(rm.target) + ' ' + t('foodsWord');
+    game = new SnakeGame($('board'), { target: rm.target, onScore, onEnd });
+    setMyStats(0, 3, rm.target);
+    game.start();
+  }
+
+  function render(rm) {
+    room = rm;
+    $('roomTitle').textContent = '🐍 ' + (rm.name || rm.code) + ' · 🐍 Snake · ' + t('goalWord') + ' ' + fmt(rm.target) + ' ' + t('foodsWord');
+    const remain = Math.max(0, Math.ceil((rm.startsAt - Date.now()) / 1000));
+    if (rm.status === 'lobby') {
+      $('waitPanel').hidden = false; $('gamePanel').hidden = true; $('resultPanel').hidden = true;
+      $('cdText').textContent = rm.players.length < 2 ? t('needTwo') : t('startsIn').replace('{t}', remain + 's');
+      renderPay(rm);
+    } else if (rm.status === 'playing') {
+      $('waitPanel').hidden = true; $('resultPanel').hidden = true; $('gamePanel').hidden = false;
+      if (!game) buildGame(rm);
+      if (myFinished) $('gameMsg').textContent = t('waitingPlayers');
+    } else if (rm.status === 'finished') {
+      $('waitPanel').hidden = true; $('gamePanel').hidden = true; $('resultPanel').hidden = false;
+      if (game && game.destroy) { game.destroy(); game = null; }
+      const sorted = (rm.players || []).slice().sort((a, b) => (b.score || 0) - (a.score || 0));
+      $('scoreList').innerHTML = sorted.map(p =>
+        '<li>' + escapeHtml(p.name) + ' · ' + fmt(p.score) + ' ' + t('foodsWord') + (p.finished ? ' ✓' : '') + '</li>'
+      ).join('');
+      if (rm.winner) {
+        const mine = rm.winner.playerId === pid;
+        $('resTitle').textContent = mine ? t('youWon') : '🏁 ' + t('winnerIs').replace('{name}', rm.winner.name);
+        $('resText').textContent = t('finalScore') + ': ' + fmt(rm.winner.score) + ' ' + t('foodsWord');
+        $('resPrize').textContent = rm.prizePool > 0 ? t('winnerBanner').replace('{name}', rm.winner.name).replace('{prize}', rm.prizePool) : '';
+      } else {
+        $('resTitle').textContent = '🏁 ' + t('gameOverWord');
+        $('resText').textContent = '';
+        $('resPrize').textContent = '';
+      }
+      if (pollInt) { clearInterval(pollInt); pollInt = null; }
+    }
+  }
+
+  async function poll() {
+    try {
+      const r = await fetch('/api/room?code=' + encodeURIComponent(code) + '&playerId=' + encodeURIComponent(pid));
+      if (!r.ok) {
+        $('msg').textContent = t('errRoomNotFound');
+        if (pollInt) { clearInterval(pollInt); pollInt = null; }
+        return;
+      }
+      render(await r.json());
+    } catch (e) { $('msg').textContent = t('errGeneric'); }
+  }
+
+  // falling touch pad (hold to repeat)
+  function hold(el, fn, repeat) {
+    let int = null;
+    const stop = () => { if (int) { clearInterval(int); int = null; } };
+    el.addEventListener('pointerdown', e => { e.preventDefault(); fn(); if (repeat) { stop(); int = setInterval(fn, 80); } });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, stop));
+  }
+  const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  document.querySelectorAll('.snake-pad .pad-btn').forEach(b => {
+    const d = DIRS[b.dataset.dir];
+    if (!d) return;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); if (game) game.setDir(d[0], d[1]); });
+  });
+  document.addEventListener('keydown', e => {
+    if (!game) return;
+    const k = e.key;
+    if (k === 'ArrowUp' || k === 'w' || k === 'W') { game.setDir(0, -1); e.preventDefault(); }
+    else if (k === 'ArrowDown' || k === 's' || k === 'S') { game.setDir(0, 1); e.preventDefault(); }
+    else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { game.setDir(-1, 0); e.preventDefault(); }
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { game.setDir(1, 0); e.preventDefault(); }
+  });
+  window.onLangChange = () => { if (room) render(room); };
+
+  bbWalletPay('walletPayBtn', () => ({ code, playerId: pid }), () => poll());
+  bbBindReceipt('payImgFile', { refEl: 'payRef', msgEl: 'ocrMsg', imgKey: '__payImg', ocrKey: '__payOcr' });
+  loadBal();
+  poll();
+  pollInt = setInterval(poll, 2000);
+</script>
+</body>
+</html>

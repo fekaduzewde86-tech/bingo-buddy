@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Join Snake — Bingo &amp; Blocks Arena</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="topbar">
+    <a class="backlink" href="index.html" data-i18n="backHome"></a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+  </div>
+
+  <div class="panel-box">
+    <h3 data-i18n="openGames"></h3>
+    <div id="gameList" class="gamelist"></div>
+    <p class="hint" id="noGames" data-i18n="noGames"></p>
+  </div>
+
+  <div class="panel-box">
+    <h2 data-i18n="joinTitle"></h2>
+    <label>
+      <span data-i18n="roomCodeLabel"></span>
+      <input id="code" type="text" maxlength="5" placeholder="AB3K9" data-i18n-ph="codePh" style="text-transform:uppercase; letter-spacing:3px; text-align:center; font-size:20px; font-weight:800;">
+    </label>
+    <label>
+      <span data-i18n="namePh"></span>
+      <input id="name" type="text" maxlength="20" data-i18n-ph="namePh">
+    </label>
+    <button class="btn" id="joinBtn" data-i18n="joinBtn"></button>
+    <p class="msg" id="err"></p>
+  </div>
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  const fmt = n => (n || 0).toLocaleString('en-US');
+  const q = new URLSearchParams(location.search);
+  if (q.get('code')) document.getElementById('code').value = q.get('code').toUpperCase();
+  function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  async function loadGames() {
+    try {
+      const r = await fetch('/api/lobby');
+      const data = await r.json();
+      const list = (data.rooms || []).filter(g => (g.game || 'bingo') === 'snake');
+      $('noGames').style.display = list.length ? 'none' : '';
+      $('gameList').innerHTML = list.map(g =>
+        '<button class="game-card" data-code="' + g.code + '">' +
+          '<span class="gc-name">🐍 ' + escapeHtml(g.name || g.code) + '</span>' +
+          '<span class="gc-meta">' + (g.entryFee > 0 ? g.entryFee + ' ብር' : 'Free') + ' · ' +
+            'Snake' + ' · ' + t('goalWord') + ' ' + fmt(g.target) + ' ' + t('foodsWord') + ' · ' +
+            t('playersCount').replace('{n}', g.players) + '</span>' +
+          '<span class="gc-status ' + (g.status === 'playing' ? 'playing' : '') + '">' + (g.status === 'playing' ? t('live') : t('waiting')) + '</span>' +
+        '</button>'
+      ).join('');
+    } catch (e) {}
+  }
+  loadGames();
+  setInterval(loadGames, 3000);
+  $('gameList').addEventListener('click', (e) => {
+    const card = e.target.closest('.game-card');
+    if (!card) return;
+    $('code').value = card.dataset.code;
+    $('name').focus();
+  });
+
+  document.getElementById('joinBtn').addEventListener('click', async () => {
+    const code = document.getElementById('code').value.trim().toUpperCase();
+    const name = document.getElementById('name').value.trim();
+    const err = document.getElementById('err');
+    if (!name) { err.textContent = t('errNameRequired'); return; }
+    if (!code) { err.textContent = t('errRoomNotFound'); return; }
+    err.textContent = '';
+    try {
+      const r = await fetch('/api/join', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, name, token: (window.bbToken ? bbToken() : '') })
+      });
+      const data = await r.json();
+      if (!r.ok) {
+        err.textContent = data.error === 'already-started' ? t('errGeneric') : t('errRoomNotFound');
+        return;
+      }
+      location.href = 'snake-play.html?code=' + code + '&pid=' + data.playerId;
+    } catch (e) { err.textContent = t('errGeneric'); }
+  });
+</script>
+</body>
+</html>
