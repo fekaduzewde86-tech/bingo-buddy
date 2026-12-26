@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ዳማ Checkers Solo — Bingo &amp; Blocks Arena</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="bb-stage">
+    <div class="bb-appbar">
+      <a class="bb-iconbtn" href="index.html">🏠</a>
+      <div class="bb-title" data-i18n="checkersGame">♟ ዳማ · Checkers</div>
+      <button class="bb-iconbtn" id="gearBtn">⚙️</button>
+      <select id="themeSel" class="mini-select" style="display:none">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+    </div>
+
+    <div class="bb-row">
+      <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
+      <span class="bb-pill grow">🔴 <span data-i18n="redWord">Red</span> vs ⚫ <span data-i18n="blackWord">Black (CPU)</span></span>
+      <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+      <button class="bb-pill" id="langBtn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+
+    <div id="ckTurn" style="text-align:center;font-weight:900;font-size:19px;margin:8px 0 2px;min-height:1.4em;"></div>
+    <div id="ckCounts" style="text-align:center;font-weight:800;font-size:15px;margin-bottom:6px;"></div>
+    <div class="ck-board" id="ckBoard"></div>
+    <p class="hint center" id="ckHint" style="margin-top:8px;min-height:2.6em;" data-i18n="checkersRules"></p>
+    <button class="btn" id="newBtn" data-i18n="playAgain" style="max-width:260px;margin:4px auto 0;"></button>
+  </div>
+
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <h2 id="endTitle">🏁</h2>
+  <p id="endText" style="font-size:20px;font-weight:800;"></p>
+  <button class="btn" id="againBtn" style="max-width:280px" data-i18n="playAgain"></button>
+  <a class="btn ghost" href="index.html" style="max-width:280px;text-decoration:none;text-align:center;" data-i18n="backHome"></a>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script src="checkers-game.js"></script>
+<script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  const fmt = n => (n || 0).toLocaleString('en-US');
+  let board = null, turn = 'red', mustPiece = null, selected = null, captured = { red: 0, black: 0 }, over = false, aiBusy = false;
+
+  function pieceHtml(p) {
+    if (!p) return '';
+    const cls = Checkers.sideOf(p) === 'red' ? 'ck-piece red' : 'ck-piece black';
+    return '<span class="' + cls + '">' + (Checkers.isKing(p) ? '👑' : '') + '</span>';
+  }
+  function render() {
+    let selMoves = [];
+    if (!over && turn === 'red' && selected) selMoves = Checkers.movesFrom(board, selected.r, selected.c, mustPiece);
+    const destMap = {};
+    selMoves.forEach(m => { destMap[m.to.r + ',' + m.to.c] = m; });
+    let html = '';
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+      const dark = (r + c) % 2 !== 0;
+      const p = board[r][c];
+      const isSel = selected && selected.r === r && selected.c === c;
+      const dest = destMap[r + ',' + c];
+      const movable = !over && turn === 'red' && Checkers.sideOf(p) === 'red' && Checkers.movesFrom(board, r, c, mustPiece).length > 0;
+      const cls = 'ck-cell' + (dark ? ' dark' : '') + (isSel ? ' sel' : '') + (dest ? (dest.capture ? ' destcap' : ' dest') : '') + (movable ? ' movable' : '');
+      html += '<button type="button" class="' + cls + '" data-r="' + r + '" data-c="' + c + '">' + pieceHtml(p) + (dest ? '<span class="ck-dot"></span>' : '') + '</button>';
+    }
+    $('ckBoard').innerHTML = html;
+    $('ckCounts').textContent = '🔴 ' + Checkers.countPieces(board, 'red') + ' · ⚫ ' + Checkers.countPieces(board, 'black') + '  —  ' + t('capturedWord') + ': 🔴 ' + captured.red + ' · ⚫ ' + captured.black;
+    if (over) $('ckTurn').textContent = '🏁 ' + t('gameOverWord');
+    else if (turn === 'red') $('ckTurn').textContent = mustPiece ? t('jumpAgain') : t('yourTurn');
+    else $('ckTurn').textContent = t('oppTurn');
+  }
+  function finish(w) {
+    over = true;
+    render();
+    $('endTitle').textContent = w === 'red' ? t('youWon') : ('🏁 ' + t('winnerIs').replace('{name}', '⚫ CPU'));
+    $('endText').textContent = t('capturedWord') + ': 🔴 ' + captured.red + ' · ⚫ ' + captured.black;
+    setTimeout(() => $('endOverlay').classList.add('show'), 500);
+  }
+  function afterMove(side) {
+    const w = Checkers.winnerOf(board, turn, mustPiece);
+    if (w) { finish(w); return; }
+    if (turn === 'black') aiTurn();
+  }
+  function aiTurn() {
+    if (over) return;
+    aiBusy = true;
+    render();
+    setTimeout(() => {
+      const m = Checkers.aiBestMove(board, 'black', mustPiece, 4);
+      aiBusy = false;
+      if (!m) { finish('red'); return; }
+      if (m.capture) captured.black++;
+      const res = Checkers.applyMove(board, m);
+      board = res.board; mustPiece = res.mustPiece;
+      if (!mustPiece) turn = 'red';
+      render();
+      afterMove('black');
+    }, 450);
+  }
+  function playerMove(mv) {
+    if (mv.capture) captured.red++;
+    const res = Checkers.applyMove(board, mv);
+    board = res.board; mustPiece = res.mustPiece;
+    selected = mustPiece ? { r: mustPiece.r, c: mustPiece.c } : null;
+    if (!mustPiece) turn = 'black';
+    render();
+    afterMove('red');
+  }
+  $('ckBoard').addEventListener('click', e => {
+    const cell = e.target.closest('.ck-cell');
+    if (!cell || over || aiBusy || turn !== 'red') return;
+    const r = +cell.dataset.r, c = +cell.dataset.c;
+    if (selected) {
+      const mv = Checkers.movesFrom(board, selected.r, selected.c, mustPiece).find(m => m.to.r === r && m.to.c === c);
+      if (mv) { playerMove(mv); return; }
+    }
+    const p = board[r][c];
+    if (p && Checkers.sideOf(p) === 'red' && Checkers.movesFrom(board, r, c, mustPiece).length) selected = { r, c };
+    else selected = mustPiece ? { r: mustPiece.r, c: mustPiece.c } : null;
+    render();
+  });
+  function newGame() {
+    board = Checkers.initialBoard();
+    turn = 'red'; mustPiece = null; selected = null;
+    captured = { red: 0, black: 0 }; over = false; aiBusy = false;
+    $('endOverlay').classList.remove('show');
+    render();
+  }
+  $('againBtn').addEventListener('click', newGame);
+  $('newBtn').addEventListener('click', newGame);
+  $('gearBtn').addEventListener('click', () => {
+    const sel = $('themeSel');
+    const order = ['midnight', 'gold', 'ethiopia'];
+    sel.value = order[(order.indexOf(sel.value) + 1) % order.length];
+    sel.dispatchEvent(new Event('change'));
+  });
+
+  async function loadBal() {
+    try {
+      const u = (typeof bbUser === 'function') ? bbUser() : null;
+      if (u && u.balance != null) $('balPill').textContent = '💰 ' + fmt(u.balance) + ' ETB';
+      if (typeof bbToken === 'function' && bbToken() && typeof bbMe === 'function') {
+        const me = await bbMe();
+        if (me && me.user) $('balPill').textContent = '💰 ' + fmt(me.user.balance) + ' ETB';
+      }
+    } catch (e) {}
+  }
+  window.onLangChange = () => render();
+  loadBal();
+  newGame();
+</script>
+</body>
+</html>

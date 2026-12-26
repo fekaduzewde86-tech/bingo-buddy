@@ -278,3 +278,17 @@ html, body { overscroll-behavior:none; }
 .snake-pad { display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(2,auto); gap:8px; max-width:320px; margin:8px auto 0; width:100%; }
 .snake-pad .pad-btn { background:#16283f; color:#fff; border:1px solid rgba(255,255,255,.22); border-radius:14px; padding:14px 0; font-size:22px; font-weight:900; cursor:pointer; touch-action:manipulation; font-family:inherit; }
 .snake-pad .pad-btn:active { transform:translateY(2px) scale(.98); background:#16a34a; }
+
+/* ---- ዳማ (Checkers) board ---- */
+.ck-board { display:grid; grid-template-columns:repeat(8,1fr); width:min(92vw,360px); margin:0 auto; border:4px solid #6b4423; border-radius:10px; overflow:hidden; box-shadow:0 8px 24px rgba(0,0,0,.45); background:#e8cf9f; }
+.ck-cell { position:relative; aspect-ratio:1/1; border:0; padding:0; margin:0; background:#ecd9ac; cursor:pointer; touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+.ck-cell.dark { background:#9c6633; }
+.ck-cell.sel { outline:3px solid #facc15; outline-offset:-3px; background:#fde68a; }
+.ck-cell.dark.sel { background:#b57a3a; }
+.ck-cell .ck-piece { position:absolute; left:9%; top:9%; width:82%; height:82%; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:clamp(11px,4.5vw,19px); box-shadow:0 3px 0 rgba(0,0,0,.35), inset 0 -4px 6px rgba(0,0,0,.35), inset 0 3px 5px rgba(255,255,255,.35); pointer-events:none; }
+.ck-piece.red { background:radial-gradient(circle at 35% 30%, #ff8a7a, #dc2626 65%, #991b1b); }
+.ck-piece.black { background:radial-gradient(circle at 35% 30%, #6b7280, #1f2937 65%, #030712); }
+.ck-cell.movable .ck-piece { box-shadow:0 0 0 3px #facc15, 0 3px 0 rgba(0,0,0,.35); }
+.ck-cell .ck-dot { position:absolute; left:50%; top:50%; width:30%; height:30%; transform:translate(-50%,-50%); border-radius:50%; background:rgba(22,163,74,.85); box-shadow:0 0 0 2px rgba(255,255,255,.6); pointer-events:none; }
+.ck-cell.destcap { outline:3px solid #16a34a; outline-offset:-3px; }
+.ck-cell.destcap .ck-dot { background:rgba(220,38,38,.9); }

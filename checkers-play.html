@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ዳማ Checkers — Bingo &amp; Blocks Arena</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="topbar">
+    <a class="backlink" href="index.html">🏠</a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+  </div>
+
+  <div class="panel-box center" id="waitPanel">
+    <h2 id="roomTitle">♟ ዳማ</h2>
+    <p id="cdText" style="font-weight:900;font-size:18px;margin:8px 0;"></p>
+    <div id="payPanel" hidden style="display:flex;flex-direction:column;gap:10px;margin:10px 0;">
+      <p class="hint" id="paySend" style="font-weight:800;color:var(--text);"></p>
+      <p class="bigcode" id="payNums" style="font-size:20px;letter-spacing:1px;"></p>
+      <input id="payRef" type="text" placeholder="Transaction code (Telebirr/CBE receipt)" style="text-transform:uppercase;">
+      <input id="payImgFile" type="file" accept="image/*">
+      <p class="hint" id="ocrMsg"></p>
+      <button class="btn" id="payBtn"></button>
+      <button class="btn ghost" id="walletPayBtn" data-i18n="payWithBalance" hidden></button>
+    </div>
+    <p class="hint" id="lobbyHint" data-i18n="lobbyHint"></p>
+    <p class="msg" id="msg"></p>
+  </div>
+
+  <div id="gamePanel" hidden>
+    <div class="bb-stage">
+    <div class="bb-appbar">
+      <a class="bb-iconbtn" href="index.html">🏠</a>
+      <div class="bb-title" data-i18n="checkersGame">♟ ዳማ · Checkers</div>
+      <span class="bb-iconbtn" style="visibility:hidden;">⚙️</span>
+    </div>
+    <div class="bb-row">
+      <a class="bb-pill" href="checkers-join.html" data-i18n="bbMenu">← Menu</a>
+      <span class="bb-pill grow" id="pSidePill">♟</span>
+      <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+    </div>
+    <div id="ckTurn" style="text-align:center;font-weight:900;font-size:19px;margin:8px 0 2px;min-height:1.4em;"></div>
+    <div id="ckCounts" style="text-align:center;font-weight:800;font-size:15px;margin-bottom:6px;"></div>
+    <div class="ck-board" id="ckBoard"></div>
+    <p class="hint center" id="ckHint" style="margin-top:8px;"></p>
+    <button class="btn ghost" id="resignBtn" data-i18n="resignBtn" style="color:#e74c3c;max-width:220px;margin:6px auto 0;">🏳 Resign</button>
+    </div>
+  </div>
+
+  <div class="panel-box" id="resultPanel" hidden>
+    <h2 class="center" id="resTitle"></h2>
+    <p class="center" id="resText" style="font-weight:800;margin:6px 0;"></p>
+    <p class="center" id="resPrize" style="font-weight:900;color:var(--accent);font-size:18px;"></p>
+    <h3 style="margin-top:10px;min-height:5px;" data-i18n="players"></h3>
+    <ul class="plist" id="scoreList"></ul>
+    <a class="menu-btn" href="checkers-join.html" data-i18n="checkersJoinBtn" style="margin-top:10px;"></a>
+    <a class="menu-btn" href="index.html" data-i18n="backHome" style="margin-top:8px;"></a>
+  </div>
+
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script src="checkers-game.js"></script>
+<script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  const fmt = n => (n || 0).toLocaleString('en-US');
+  const q = new URLSearchParams(location.search);
+  const code = (q.get('code') || '').toUpperCase();
+  const pid = q.get('pid') || '';
+  let room = null, pollInt = null, selected = null, busy = false;
+
+  function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  async function post(path, body) {
+    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+    return r.json();
+  }
+
+  function renderPay(rm) {
+    const you = rm.you;
+    const panel = $('payPanel');
+    if (!you) { panel.hidden = true; return; }
+    const isEntry = rm.entryFee > 0;
+    const paid = isEntry ? you.paid : you.tipPaid;
+    const claimed = isEntry ? you.claimed : you.tipClaimed;
+    if (!isEntry && !rm.tipEnabled) { panel.hidden = true; return; }
+    panel.hidden = false;
+    const nums = t('telebirrLabel') + ': ' + rm.payment.telebirr + '   ·   ' + t('cbeLabel') + ': ' + rm.payment.cbe;
+    if (paid) {
+      $('paySend').textContent = isEntry ? t('paidBadge') : t('tipThanks');
+      $('payNums').textContent = '';
+      $('payBtn').textContent = t('paidBadge'); $('payBtn').disabled = true; $('payBtn').style.opacity = '.6';
+    } else if (claimed) {
+      $('paySend').textContent = t('pendingVerify');
+      $('payNums').textContent = '';
+      $('payBtn').textContent = t('payConfirm'); $('payBtn').disabled = true; $('payBtn').style.opacity = '.6';
+    } else {
+      $('paySend').textContent = isEntry ? t('paySend').replace('{fee}', rm.entryFee) : t('optSupportSend').replace('{amt}', rm.tipAmount);
+      $('payNums').textContent = nums;
+      $('payBtn').textContent = isEntry ? t('payConfirm') : t('tipConfirm').replace('{amt}', rm.tipAmount);
+      $('payBtn').disabled = false; $('payBtn').style.opacity = '1';
+    }
+  }
+  $('payBtn').addEventListener('click', async () => {
+    if (!room) return;
+    const path = room.entryFee > 0 ? '/api/pay' : '/api/tip';
+    await post(path, { code, playerId: pid, ref: ($('payRef') ? $('payRef').value.trim() : ''), img: window.__payImg || '', ocr: window.__payOcr || '' });
+    poll();
+  });
+
+  async function loadBal() {
+    try {
+      const u = (typeof bbUser === 'function') ? bbUser() : null;
+      if (u && u.balance != null) $('balPill').textContent = '💰 ' + fmt(u.balance) + ' ETB';
+      if (typeof bbToken === 'function' && bbToken() && typeof bbMe === 'function') {
+        const me = await bbMe();
+        if (me && me.user) $('balPill').textContent = '💰 ' + fmt(me.user.balance) + ' ETB';
+      }
+    } catch (e) {}
+  }
+
+  function sideName(side) { return side === 'red' ? '🔴 ' + t('redWord') : '⚫ ' + t('blackWord'); }
+  function pieceHtml(p) {
+    if (!p) return '';
+    const king = Checkers.isKing(p);
+    const cls = Checkers.sideOf(p) === 'red' ? 'ck-piece red' : 'ck-piece black';
+    return '<span class="' + cls + '">' + (king ? '👑' : '') + '</span>';
+  }
+  function renderBoard(rm) {
+    const duel = rm.duel;
+    if (!duel) return;
+    const mySide = duel.sides[pid] || null;
+    const myTurn = duel.turn === pid;
+    if (duel.mustPiece && myTurn) selected = selected && selected.r === duel.mustPiece.r && selected.c === duel.mustPiece.c ? selected : duel.mustPiece;
+    let selMoves = [];
+    if (myTurn && mySide && selected) selMoves = Checkers.movesFrom(duel.board, selected.r, selected.c, duel.mustPiece);
+    const destMap = {};
+    selMoves.forEach(m => { destMap[m.to.r + ',' + m.to.c] = m; });
+
+    let html = '';
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+      const dark = (r + c) % 2 !== 0;
+      const p = duel.board[r][c];
+      const isSel = selected && selected.r === r && selected.c === c;
+      const dest = destMap[r + ',' + c];
+      const movable = myTurn && mySide && Checkers.sideOf(p) === mySide && Checkers.movesFrom(duel.board, r, c, duel.mustPiece).length > 0;
+      const cls = 'ck-cell' + (dark ? ' dark' : '') + (isSel ? ' sel' : '') + (dest ? (dest.capture ? ' destcap' : ' dest') : '') + (movable ? ' movable' : '');
+      html += '<button type="button" class="' + cls + '" data-r="' + r + '" data-c="' + c + '">' + pieceHtml(p) + (dest ? '<span class="ck-dot"></span>' : '') + '</button>';
+    }
+    $('ckBoard').innerHTML = html;
+
+    $('pSidePill').textContent = mySide ? ('♟ ' + sideName(mySide)) : ('👁 ' + t('spectatorWord'));
+    const redN = Checkers.countPieces(duel.board, 'red'), blkN = Checkers.countPieces(duel.board, 'black');
+    $('ckCounts').textContent = '🔴 ' + redN + ' · ⚫ ' + blkN + '  —  ' + t('capturedWord') + ': 🔴 ' + (duel.captured.red || 0) + ' · ⚫ ' + (duel.captured.black || 0);
+    if (!mySide) $('ckTurn').textContent = '👁 ' + t('spectatorWord');
+    else if (myTurn) $('ckTurn').textContent = (duel.mustPiece ? t('jumpAgain') : t('yourTurn'));
+    else $('ckTurn').textContent = t('oppTurn');
+    $('ckHint').textContent = myTurn && mySide ? (duel.mustPiece ? t('jumpAgain') : t('checkersRules')) : '';
+    $('resignBtn').style.display = mySide ? '' : 'none';
+  }
+
+  $('ckBoard').addEventListener('click', async e => {
+    const cell = e.target.closest('.ck-cell');
+    if (!cell || busy || !room || room.status !== 'playing' || !room.duel) return;
+    const r = +cell.dataset.r, c = +cell.dataset.c;
+    const duel = room.duel;
+    const mySide = duel.sides[pid];
+    if (!mySide || duel.turn !== pid) return;
+    // destination?
+    if (selected) {
+      const moves = Checkers.movesFrom(duel.board, selected.r, selected.c, duel.mustPiece);
+      const mv = moves.find(m => m.to.r === r && m.to.c === c);
+      if (mv) {
+        busy = true;
+        const res = await post('/api/checkers-move', { code, playerId: pid, from: mv.from, to: mv.to });
+        busy = false;
+        selected = null;
+        if (res && res.ok === false) $('ckHint').textContent = t('errGeneric');
+        poll();
+        return;
+      }
+    }
+    const p = duel.board[r][c];
+    if (p && Checkers.sideOf(p) === mySide && Checkers.movesFrom(duel.board, r, c, duel.mustPiece).length) selected = { r, c };
+    else selected = null;
+    renderBoard(room);
+  });
+
+  $('resignBtn').addEventListener('click', async () => {
+    if (!room || room.status !== 'playing') return;
+    await post('/api/checkers-resign', { code, playerId: pid });
+    poll();
+  });
+
+  function render(rm) {
+    room = rm;
+    $('roomTitle').textContent = '♟ ' + (rm.name || rm.code) + ' · ዳማ';
+    const remain = Math.max(0, Math.ceil((rm.startsAt - Date.now()) / 1000));
+    if (rm.status === 'lobby') {
+      $('waitPanel').hidden = false; $('gamePanel').hidden = true; $('resultPanel').hidden = true;
+      $('cdText').textContent = rm.players.length < 2 ? t('needTwo') : t('startsIn').replace('{t}', remain + 's');
+      renderPay(rm);
+    } else if (rm.status === 'playing') {
+      $('waitPanel').hidden = true; $('resultPanel').hidden = true; $('gamePanel').hidden = false;
+      renderBoard(rm);
+    } else {
+      $('waitPanel').hidden = true; $('gamePanel').hidden = true; $('resultPanel').hidden = false;
+      const duel = rm.duel;
+      const sideIcon = s => s === 'red' ? '🔴' : s === 'black' ? '⚫' : '👁';
+      $('scoreList').innerHTML = (rm.players || []).map(p => {
+        const sd = duel ? duel.sides[p.id] : null;
+        const cap = duel && sd ? (duel.captured[sd] || 0) : 0;
+        const own = duel && sd ? Checkers.countPieces(duel.board, sd) : 0;
+        return '<li>' + sideIcon(sd) + ' ' + escapeHtml(p.name) + ' · ' + t('capturedWord') + ' ' + cap + ' · ' + own + (p.paid ? ' ✓' : '') + '</li>';
+      }).join('');
+      if (rm.winner) {
+        const mine = rm.winner.playerId === pid;
+        $('resTitle').textContent = mine ? t('youWon') : '🏁 ' + t('winnerIs').replace('{name}', rm.winner.name);
+        $('resText').textContent = t('capturedWord') + ': ' + fmt(rm.winner.score || 0);
+        $('resPrize').textContent = rm.prizePool > 0 ? t('winnerBanner').replace('{name}', rm.winner.name).replace('{prize}', rm.prizePool) : '';
+      } else {
+        $('resTitle').textContent = '🤝 ' + t('gameOverWord');
+        $('resText').textContent = '';
+        $('resPrize').textContent = '';
+      }
+      if (pollInt) { clearInterval(pollInt); pollInt = null; }
+    }
+  }
+
+  async function poll() {
+    try {
+      const r = await fetch('/api/room?code=' + encodeURIComponent(code) + '&playerId=' + encodeURIComponent(pid));
+      if (!r.ok) {
+        $('msg').textContent = t('errRoomNotFound');
+        if (pollInt) { clearInterval(pollInt); pollInt = null; }
+        return;
+      }
+      render(await r.json());
+    } catch (e) { $('msg').textContent = t('errGeneric'); }
+  }
+
+  window.onLangChange = () => { if (room) render(room); };
+  bbWalletPay('walletPayBtn', () => ({ code, playerId: pid }), () => poll());
+  bbBindReceipt('payImgFile', { refEl: 'payRef', msgEl: 'ocrMsg', imgKey: '__payImg', ocrKey: '__payOcr' });
+  loadBal();
+  poll();
+  pollInt = setInterval(poll, 1500);
+</script>
+</body>
+</html>
