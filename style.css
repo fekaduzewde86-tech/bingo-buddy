@@ -268,8 +268,15 @@ header.main h1 span { color:var(--accent); }
 .bb-calc .r1 { display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; font-weight:800; }
 .bb-calc .r2 { opacity:.92; margin-top:4px; font-size:12.5px; line-height:1.5; }
 .bb-calc b { color:#ffd94d; }
-.bb-frame.sq { width:min(100%, max(180px, calc(100vh - 330px))); width:min(100%, max(180px, calc(100svh - 330px))); }
-.bb-frame.sq2 { width:min(100%, max(180px, calc(100vh - 370px))); width:min(100%, max(180px, calc(100svh - 370px))); }
+.bb-frame.sq { width:min(100%, max(180px, calc(100vh - 300px))); width:min(100%, max(180px, calc(100svh - 300px))); }
+.bb-frame.sq2 { width:min(100%, max(180px, calc(100vh - 340px))); width:min(100%, max(180px, calc(100svh - 340px))); }
+/* Classic mode: reclaim vertical space + near full-width board so the 8x8 grid is BIG */
+body.classic-on .bb-bars, body.classic-on .fineprint, body.classic-on #gameMsg { display:none !important; }
+body.classic-on .bb-frame.sq { width:min(calc(100vw - 14px), calc(100svh - 262px), 460px); }
+body.classic-on .bb-frame.sq2 { width:min(calc(100vw - 14px), calc(100svh - 302px), 460px); }
+body.classic-on .tray { width:min(calc(100vw - 14px), 460px); }
+.tray-piece { flex:1; max-width:150px; touch-action:none; padding:6px; }
+.tray-piece canvas { width:100%; max-width:96px; height:auto; display:block; margin:0 auto; }
 
 html, body { overscroll-behavior:none; }
 .msg { min-height:1.3em; } /* reserve message line — no jump when text appears */

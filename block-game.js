@@ -340,22 +340,67 @@
     this.checkOver();
     return true;
   };
+  Classic.prototype.cellFromClient = function (clientX, clientY) {
+    const rect = this.cv.getBoundingClientRect();
+    const x = (clientX - rect.left) * (this.cv.width / rect.width);
+    const y = (clientY - rect.top) * (this.cv.height / rect.height);
+    return { r: Math.floor(y / this.cell), c: Math.floor(x / this.cell) };
+  };
+  Classic.prototype.anchorCell = function (e, sh) {
+    // piece is anchored by its CENTRE on the finger, not its top-left corner
+    const p = (e && e.clientX != null) ? this.cellFromClient(e.clientX, e.clientY) : this.cellFromEvent(e);
+    const s2 = sh || this.tray[this.sel];
+    if (!s2) return p;
+    return { r: p.r - Math.floor((s2.h - 1) / 2), c: p.c - Math.floor((s2.w - 1) / 2) };
+  };
   Classic.prototype.renderTray = function () {
     if (!this.trayEl) return;
+    const self = this;
     this.trayEl.innerHTML = '';
     this.tray.forEach((sh, i) => {
       const d = document.createElement('div');
-      d.className = 'tray-piece' + (i === this.sel && sh ? ' sel' : '') + (sh ? '' : ' used');
+      d.className = 'tray-piece' + (i === self.sel && sh ? ' sel' : '') + (sh ? '' : ' used');
       const cv = document.createElement('canvas');
-      cv.width = 72; cv.height = 72;
+      cv.width = 120; cv.height = 120;
       const ctx = cv.getContext('2d');
       if (sh) {
-        const s = Math.min(64 / sh.w, 64 / sh.h);
-        const ox = (72 - sh.w * s) / 2, oy = (72 - sh.h * s) / 2;
+        const s = Math.min(104 / sh.w, 104 / sh.h);
+        const ox = (120 - sh.w * s) / 2, oy = (120 - sh.h * s) / 2;
         sh.filled.forEach(f => cell(ctx, ox + f[1] * s, oy + f[0] * s, s, COLORS[sh.c], 1));
       }
       d.appendChild(cv);
-      d.addEventListener('pointerdown', (e) => { e.preventDefault(); if (!sh) return; if (this.sel === i) { this.rotateSel(i); } this.sel = i; this.renderTray(); this.draw(); });
+      d.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        if (!sh || !self.started || self.over || self.reached) return;
+        const wasSel = self.sel === i;
+        const sx = e.clientX, sy = e.clientY;
+        let dragged = false;
+        self.sel = i;
+        function mv(ev) {
+          if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 10) dragged = true;
+          if (dragged && self.tray[i]) { self.preview = self.anchorCell(ev, self.tray[i]); self.draw(); }
+        }
+        function up(ev) {
+          window.removeEventListener('pointermove', mv);
+          window.removeEventListener('pointerup', up);
+          window.removeEventListener('pointercancel', up);
+          if (dragged) {
+            const rect = self.cv.getBoundingClientRect();
+            if (ev.clientX >= rect.left && ev.clientX <= rect.right && ev.clientY >= rect.top && ev.clientY <= rect.bottom && self.tray[i]) {
+              const p = self.anchorCell(ev, self.tray[i]);
+              self.place(i, p.r, p.c);
+            }
+            self.preview = null;
+          } else {
+            if (wasSel) self.rotateSel(i);
+            self.sel = i;
+          }
+          self.renderTray(); self.draw();
+        }
+        window.addEventListener('pointermove', mv);
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+      });
       this.trayEl.appendChild(d);
     });
   };
@@ -390,17 +435,17 @@
     this._down = function (e) {
       e.preventDefault();
       if (!self.started || self.over || self.reached || !self.tray[self.sel]) return;
-      self.preview = self.cellFromEvent(e);
+      self.preview = self.anchorCell(e);
       self.draw();
     };
     this._move = function (e) {
       if (!self.started || self.over || self.reached) return;
-      const p = self.cellFromEvent(e);
+      const p = self.anchorCell(e);
       if (!self.preview || p.r !== self.preview.r || p.c !== self.preview.c) { self.preview = p; self.draw(); }
     };
     this._up = function (e) {
       if (!self.started || self.over || self.reached || !self.tray[self.sel]) return;
-      const p = self.cellFromEvent(e);
+      const p = self.anchorCell(e);
       self.place(self.sel, p.r, p.c);
       self.draw();
     };

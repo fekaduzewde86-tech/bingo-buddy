@@ -73,10 +73,10 @@
 
     <div class="block-wrap" id="classicWrap" hidden>
       <div class="bb-frame sq">
-        <canvas id="board8" class="bb-board" width="400" height="400"></canvas>
+        <canvas id="board8" class="bb-board" width="640" height="640"></canvas>
       </div>
       <div class="tray" id="tray"></div>
-      <p class="hint center">Tap a shape → tap the board to place it · Tap the shape again to rotate ↻</p>
+      <p class="hint center">Drag a shape onto the board (or tap shape → tap board) · Tap selected shape again to rotate ↻</p>
     </div>
   </div>
 
@@ -142,6 +142,7 @@
     $('modeToggle').textContent = '⇄ ' + (m === 'falling' ? t('bbClassicShort') : t('bbFallingShort'));
     $('fallWrap').hidden = m !== 'falling';
     $('classicWrap').hidden = m !== 'classic';
+    document.body.classList.toggle('classic-on', m === 'classic');
     if (m === 'falling') {
       game = new BlockFall($('board'), { target: 50, onScore, onEnd, nextCanvas: $('nextCv') });
     } else {
