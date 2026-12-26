@@ -27,7 +27,7 @@
   </div>
 
   <div class="panel-box center">
-    <h3 id="userName">👤</h3>
+    <h3 id="userName" style="min-height:1.5em;">👤</h3>
     <p class="hint" data-i18n="balanceWord"></p>
     <div style="font-size:42px;font-weight:900;color:var(--accent);"><span id="balanceVal">0</span> <span style="font-size:20px;">Birr</span></div>
     <button class="mini-btn" id="logoutBtn" type="button" data-i18n="logout"></button>
@@ -35,7 +35,7 @@
 
   <div class="panel-box">
     <h3 data-i18n="depositWord"></h3>
-    <p class="hint" id="payNums" style="font-weight:800;color:var(--text);font-size:16px;"></p>
+    <p class="hint" id="payNums" style="font-weight:800;color:var(--text);font-size:16px;min-height:44px;">Telebirr: … · CBE: …</p>
     <label><span data-i18n="amountLabel"></span><input id="amount" type="number" min="5" step="1" value="50"></label>
     <label><span>Transaction code</span><input id="depRef" type="text" placeholder="From Telebirr/CBE receipt (e.g. FT...)" style="text-transform:uppercase;"></label>
     <label><span>📸 Receipt screenshot</span><input id="receiptFile" type="file" accept="image/*"></label>
@@ -48,9 +48,9 @@
 
   <div class="panel-box">
     <h3 data-i18n="myTransactions"></h3>
-    <ul class="plist" id="ledgerList"></ul>
+    <ul class="plist" id="ledgerList" style="min-height:44px;"><li>…</li></ul>
     <h3 style="margin-top:12px;">Deposits</h3>
-    <ul class="plist" id="depositList"></ul>
+    <ul class="plist" id="depositList" style="min-height:44px;"><li>…</li></ul>
   </div>
 
   <p class="center"><a class="hint" href="wallet-admin.html" data-i18n="hostVerifyDeposits"></a></p>
