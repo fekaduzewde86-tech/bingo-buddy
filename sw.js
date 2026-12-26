@@ -1,9 +1,9 @@
 /* Bingo Buddy service worker — caches the app shell so it installs and loads fast */
-const CACHE = 'bingo-buddy-v32';
+const CACHE = 'bingo-buddy-v33';
 const ASSETS = [
   '/', '/index.html', '/solo.html', '/host.html', '/join.html', '/play.html',
   '/style.css', '/app.js', '/i18n.js', '/theme.js',
-  '/manifest.webmanifest', '/qr-join.png', '/block.html', '/block-solo.html', '/block-host.html', '/block-join.html', '/block-play.html', '/block-game.js', '/snake-game.js', '/snake-solo.html', '/snake-host.html', '/snake-join.html', '/snake-play.html', '/checkers-game.js', '/checkers-solo.html', '/checkers-host.html', '/checkers-join.html', '/checkers-play.html', '/pool-game.js', '/pool-solo.html', '/pool-host.html', '/pool-join.html', '/pool-play.html', '/account.html', '/wallet.html', '/wallet-admin.html', '/wallet-ui.js', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'
+  '/manifest.webmanifest', '/qr-join.png', '/block.html', '/block-solo.html', '/block-host.html', '/block-join.html', '/block-play.html', '/block-game.js', '/snake-game.js', '/snake-solo.html', '/snake-host.html', '/snake-join.html', '/snake-play.html', '/checkers-game.js', '/checkers-solo.html', '/checkers-host.html', '/checkers-join.html', '/checkers-play.html', '/pool-game.js', '/pool-solo.html', '/pool-host.html', '/pool-join.html', '/pool-play.html', '/billiards-game.js', '/billiards-solo.html', '/billiards-host.html', '/billiards-join.html', '/billiards-play.html', '/account.html', '/wallet.html', '/wallet-admin.html', '/wallet-ui.js', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/apple-touch-icon.png'
 ];
 
 self.addEventListener('install', e => {

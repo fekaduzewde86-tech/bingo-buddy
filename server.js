@@ -20,6 +20,8 @@ const MIME = {
 
 let Pool = null;
 try { Pool = require('./pool-game.js'); } catch (e) { try { Pool = require('./public/pool-game.js'); } catch (e2) { Pool = null; } }
+let Billiards = null;
+try { Billiards = require('./billiards-game.js'); } catch (e) { try { Billiards = require('./public/billiards-game.js'); } catch (e2) { Billiards = null; } }
 
 const rooms = new Map();
 
@@ -117,9 +119,9 @@ function createRoom({ pattern = 'line', entryFee = 20, prizeShare = 0, tipEnable
   do { code = genCode(); } while (rooms.has(code));
   const room = {
     code, hostKey: key(), pattern, payment: PAYMENT,
-    game: (game === 'block' || game === 'snake' || game === 'checkers' || game === 'pool') ? game : 'bingo',
-    mode: game === 'snake' ? 'snake' : game === 'checkers' ? 'checkers' : game === 'pool' ? 'pool' : (mode === 'classic' ? 'classic' : 'falling'),
-    target: (game === 'checkers' || game === 'pool') ? 0 : Math.min(50000, Math.max(10, +target || (game === 'snake' ? 25 : (game === 'block' ? 50 : 10000)))),
+    game: (game === 'block' || game === 'snake' || game === 'checkers' || game === 'pool' || game === 'billiards') ? game : 'bingo',
+    mode: game === 'snake' ? 'snake' : game === 'checkers' ? 'checkers' : game === 'pool' ? 'pool' : game === 'billiards' ? 'billiards' : (mode === 'classic' ? 'classic' : 'falling'),
+    target: (game === 'checkers' || game === 'pool') ? 0 : game === 'billiards' ? Math.max(1, Math.min(500, +target || 5)) : Math.min(50000, Math.max(10, +target || (game === 'snake' ? 25 : (game === 'block' ? 50 : 10000)))),
     duel: null,
     playStartedAt: 0,
     name: String(name).trim().slice(0, 40),
@@ -127,7 +129,7 @@ function createRoom({ pattern = 'line', entryFee = 20, prizeShare = 0, tipEnable
     waitSec: Math.max(0, +waitSec || 0),
     startsAt: Date.now() + Math.max(0, +waitSec || 0) * 1000,
     entryFee: Math.max(0, +entryFee || 0),
-    prizeShare: Math.min(100, Math.max(10, +prizeShare || ((game === 'block' || game === 'snake' || game === 'checkers' || game === 'pool') ? 50 : 80))), // bingo: winner 80% (host 20%) | block/snake: winner 50% (host 50%)
+    prizeShare: Math.min(100, Math.max(10, +prizeShare || ((game === 'block' || game === 'snake' || game === 'checkers' || game === 'pool' || game === 'billiards') ? 50 : 80))), // bingo: winner 80% (host 20%) | block/snake: winner 50% (host 50%)
     tipEnabled: tipEnabled !== false,
     tipAmount: Math.max(0, +tipAmount || 0),
     players: [], deck: shuffle(Array.from({ length: 75 }, (_, i) => i + 1)),
@@ -139,7 +141,6 @@ function createRoom({ pattern = 'line', entryFee = 20, prizeShare = 0, tipEnable
 
 function poolDuelPublic(room) {
   if (!room.duel) return null;
-  if (room.duel.type !== 'pool') return room.duel;
   const d = JSON.parse(JSON.stringify(room.duel));
   if (d.lastShot) delete d.lastShot.frames;
   return d;
@@ -216,6 +217,11 @@ function claim(room, player, cardIndex, cells) {
 /* ---------- room start (bingo cards or block scores) ---------- */
 function startRoom(room) {
   room.winner = null; room.status = 'playing'; room.playStartedAt = Date.now();
+  if (room.game === 'billiards') {
+    room.players.forEach(pl => { pl.cards = null; pl.score = 0; pl.lines = 0; pl.finished = false; pl.finishedAt = 0; });
+    room.duel = { type: 'billiards', balls: Billiards.initialBalls(), scores: {}, players: room.players.slice(0, 2).map(x => x.id), turn: room.players[0].id, seq: 0, shots: 0, lastShot: null };
+    return;
+  }
   if (room.game === 'pool') {
     room.players.forEach(pl => { pl.cards = null; pl.score = 0; pl.lines = 0; pl.finished = false; pl.finishedAt = 0; });
     room.duel = { type: 'pool', balls: Pool.rackBalls(), groups: {}, turn: room.players[0].id, players: room.players.slice(0, 2).map(x => x.id), pocketedBy: {}, seq: 0, shots: 0, lastShot: null };
@@ -362,6 +368,13 @@ async function apiGet(u, res) {
     const room = rooms.get(u.searchParams.get('code'));
     if (!room) return send(res, 404, { error: 'room-not-found' });
     return send(res, 200, publicRoom(room, u.searchParams.get('playerId')));
+  }
+  if (u.pathname === '/api/billiards-shot') {
+    const room = rooms.get(u.searchParams.get('code'));
+    if (!room || !room.duel || room.duel.type !== 'billiards' || !room.duel.lastShot) return send(res, 404, { error: 'no-shot' });
+    if (+u.searchParams.get('seq') !== room.duel.lastShot.seq) return send(res, 404, { error: 'no-shot' });
+    const ls = room.duel.lastShot;
+    return send(res, 200, { frames: ls.frames, result: { seq: ls.seq, shooterId: ls.shooterId, cueId: ls.cueId, scored: ls.scored, contacts: ls.contacts, points: ls.points, target: ls.target } });
   }
   if (u.pathname === '/api/pool-shot') {
     const room = rooms.get(u.searchParams.get('code'));
@@ -572,6 +585,44 @@ async function apiPost(u, req, res) {
     player.tipPaid = !!body.paid;
     return send(res, 200, { ok: true, tipPaid: player.tipPaid });
   }
+  if (p === '/api/billiards-shot') {
+    if (!Billiards) return send(res, 500, { error: 'billiards-engine-missing' });
+    if (room.game !== 'billiards' || !room.duel) return send(res, 400, { error: 'not-game' });
+    if (room.status !== 'playing' || room.winner) return send(res, 400, { error: 'not-playing' });
+    const player = room.players.find(x => x.id === body.playerId);
+    if (!player) return send(res, 404, { error: 'player-not-found' });
+    if (!room.duel.players.includes(player.id)) return send(res, 400, { error: 'spectator' });
+    if (room.duel.turn !== player.id) return send(res, 400, { error: 'not-your-turn' });
+    const angle = parseFloat(body.angle);
+    const power = Math.max(0.05, Math.min(1, parseFloat(body.power) || 0.5));
+    if (!isFinite(angle)) return send(res, 400, { error: 'bad-angle' });
+    const opponentId = room.duel.players.find(x => x !== player.id);
+    const cueId = room.duel.players.indexOf(player.id) === 0 ? 0 : 1;
+    const sim = Billiards.simulateShot(room.duel.balls, cueId, angle, power);
+    room.duel.balls = sim.balls;
+    room.duel.seq++;
+    room.duel.shots++;
+    let pts = room.duel.scores[player.id] || 0;
+    if (sim.scored) { pts++; room.duel.scores[player.id] = pts; player.score = pts; }
+    const result = { seq: room.duel.seq, shooterId: player.id, cueId, scored: sim.scored, contacts: sim.contacts, points: pts, target: room.target };
+    room.duel.lastShot = Object.assign({}, result, { frames: sim.frames });
+    if (sim.scored && pts >= (room.target || 5)) {
+      duelFinish(room, player, 'billiards-goal');
+    } else if (!sim.scored) {
+      room.duel.turn = opponentId;
+    }
+    return send(res, 200, { ok: true, frames: sim.frames, result, duel: poolDuelPublic(room), winner: room.winner });
+  }
+  if (p === '/api/billiards-resign') {
+    if (room.game !== 'billiards' || !room.duel) return send(res, 400, { error: 'not-game' });
+    if (room.status !== 'playing' || room.winner) return send(res, 400, { error: 'not-playing' });
+    const player = room.players.find(x => x.id === body.playerId);
+    if (!player) return send(res, 404, { error: 'player-not-found' });
+    if (!room.duel.players.includes(player.id)) return send(res, 400, { error: 'spectator' });
+    const opp = room.players.find(x => x.id !== player.id && room.duel.players.includes(x.id));
+    duelFinish(room, opp || null, 'resign');
+    return send(res, 200, { ok: true, winner: room.winner });
+  }
   if (p === '/api/pool-shot') {
     if (!Pool) return send(res, 500, { error: 'pool-engine-missing' });
     if (room.game !== 'pool' || !room.duel) return send(res, 400, { error: 'not-game' });
@@ -658,6 +709,18 @@ async function apiPost(u, req, res) {
   }
   if (p === '/api/duel-finish') {
     if (room.hostKey !== body.hostKey) return send(res, 403, { error: 'bad-host' });
+    if (room.game === 'billiards' && room.duel) {
+      if (room.status !== 'playing') return send(res, 400, { error: 'not-playing' });
+      const ids = room.duel.players;
+      const pa = room.players.find(x => x.id === ids[0]), pb = room.players.find(x => x.id === ids[1]);
+      let w = null;
+      if (pa && pb) {
+        const sa = room.duel.scores[pa.id] || 0, sb = room.duel.scores[pb.id] || 0;
+        if (sa > sb) w = pa; else if (sb > sa) w = pb;
+      }
+      duelFinish(room, w, 'host-ended');
+      return send(res, 200, { ok: true, winner: room.winner });
+    }
     if (room.game === 'pool' && room.duel) {
       if (room.status !== 'playing') return send(res, 400, { error: 'not-playing' });
       const ids = room.duel.players;
