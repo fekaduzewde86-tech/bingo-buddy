@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ሰባ ደረጃ ጌም ዞን — Keno</title>
+<link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+</head><body data-theme="midnight"><div class="app">
+  <div class="topbar"><a class="icon-btn" href="index.html" style="text-decoration:none;">🏠</a>
+    <div class="controls"><select id="themeSel" class="mini-select"><option value="midnight" data-i18n="thMidnight"></option><option value="gold" data-i18n="thGold"></option><option value="ethiopia" data-i18n="thEthiopia"></option></select>
+    <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button></div></div>
+  <div class="panel-box" id="accountBar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;"><span class="hint">👤</span></div>
+
+  <div class="panel-box">
+    <h2>🎱 <span id="gameTitle">Keno</span></h2>
+    <p class="hint" id="statusText">…</p>
+    <button class="btn" id="startBtn" hidden>🎲 Draw Now (Host)</button>
+    <button class="btn ghost" id="walletPayBtn" data-i18n="payWithBalance" hidden></button>
+    <div id="payPanel" hidden>
+      <p class="hint" id="paySend"></p>
+      <p id="payNums" style="font-weight:800;"></p>
+      <label>Reference<input id="payRef" type="text"></label>
+      <input type="file" id="payImgFile" accept="image/*" hidden>
+      <p class="hint" id="ocrMsg"></p>
+      <button class="btn" id="payBtn" data-i18n="payConfirm"></button>
+    </div>
+    <p class="hint" id="msg"></p>
+  </div>
+
+  <div class="panel-box" id="picksPanel">
+    <h3>🔢 <span data-i18n="yourPicksWord">Your numbers</span> · <span id="pickCount">0/5</span></h3>
+    <div class="keno-board b40" id="kenoBoard"></div>
+    <div class="mode-row">
+      <button class="btn" id="submitPicksBtn" data-i18n="submitPicksBtn">✅ Submit numbers</button>
+      <button class="btn off" id="clearPicksBtn" data-i18n="clearPicksBtn">Clear</button>
+    </div>
+    <p class="hint" id="picksMsg"></p>
+  </div>
+
+  <div class="panel-box" id="drawnPanel" hidden>
+    <h3>🎲 <span data-i18n="kenoDrawBtn">Draw</span></h3>
+    <div id="drawnBalls"></div>
+  </div>
+
+  <div class="panel-box" id="resultsPanel" hidden>
+    <h3>🏆 <span data-i18n="matchesWord">Matches</span></h3>
+    <ul class="plist" id="resultsList"></ul>
+  </div>
+
+  <div class="panel-box">
+    <h3>👥 Players</h3>
+    <ul class="plist" id="playerList"><li>…</li></ul>
+  </div>
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+<script src="app.js"></script><script src="i18n.js"></script><script src="theme.js"></script><script src="keno-game.js"></script><script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  async function post(path, body) { const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); return r.json(); }
+  const q = new URLSearchParams(location.search);
+  const code = (q.get('code') || '').toUpperCase(), pid = q.get('pid') || '', hostKey = q.get('hostKey') || '';
+  let room = null, pollInt = null, myPicks = new Set(), boardType = 'keno40', revealed = false, revealInt = null;
+
+  function spec() { return Keno.TYPES[boardType] || Keno.TYPES.keno40; }
+  function buildBoard() {
+    const sp = spec();
+    $('gameTitle').textContent = boardType === 'keno80' ? t('keno80Game') : t('keno40Game');
+    $('kenoBoard').className = 'keno-board ' + (boardType === 'keno80' ? 'b80' : 'b40');
+    $('kenoBoard').innerHTML = '';
+    for (let n = 1; n <= sp.board; n++) {
+      const b = document.createElement('button');
+      b.className = 'knum' + (myPicks.has(n) ? ' sel' : '');
+      b.textContent = n; b.dataset.n = n;
+      b.addEventListener('click', () => togglePick(n));
+      $('kenoBoard').appendChild(b);
+    }
+    $('pickCount').textContent = myPicks.size + '/' + sp.pick;
+  }
+  function togglePick(n) {
+    if (room && room.status !== 'lobby') return;
+    if (room && room.you && room.you.picks) return; // already submitted
+    if (myPicks.has(n)) myPicks.delete(n);
+    else { if (myPicks.size >= spec().pick) { $('picksMsg').textContent = 'Max ' + spec().pick; return; } myPicks.add(n); }
+    buildBoard();
+  }
+  $('clearPicksBtn').addEventListener('click', () => { if (room && room.you && room.you.picks) return; myPicks.clear(); buildBoard(); });
+  $('submitPicksBtn').addEventListener('click', async () => {
+    const res = await post('/api/keno-pick', { code, playerId: pid, picks: [...myPicks] });
+    if (res && res.ok) { $('picksMsg').textContent = '✅ ' + res.picks.join(', '); poll(); }
+    else $('picksMsg').textContent = (res && res.error === 'bad-picks') ? ('Pick exactly ' + spec().pick + ' numbers') : t('errGeneric');
+  });
+  $('startBtn').addEventListener('click', async () => { await post('/api/start', { code, hostKey }); poll(); });
+  $('payBtn').addEventListener('click', async () => {
+    const ref = ($('payRef').value || '').trim();
+    const r = await post('/api/pay', { code, playerId: pid, ref, img: window.__payImg || null, ocr: window.__payOcr || '' });
+    if (r && r.ok) { $('msg').textContent = t('pendingVerify'); poll(); } else $('msg').textContent = (r && r.error) || t('errGeneric');
+  });
+
+  function startReveal(drawn) {
+    if (revealed || !drawn || !drawn.length) return;
+    revealed = true;
+    $('drawnPanel').hidden = false; $('drawnBalls').innerHTML = '';
+    let i = 0;
+    revealInt = setInterval(() => {
+      if (i >= drawn.length) { clearInterval(revealInt); markHits(drawn); return; }
+      const s = document.createElement('span'); s.className = 'keno-ball'; s.textContent = drawn[i++];
+      $('drawnBalls').appendChild(s);
+      if (i >= drawn.length) { clearInterval(revealInt); markHits(drawn); }
+    }, 500);
+  }
+  function markHits(drawn) {
+    const set = new Set(drawn);
+    $('kenoBoard').querySelectorAll('.knum').forEach(el => { if (set.has(+el.dataset.n)) el.classList.add('hit'); });
+    renderResults();
+  }
+  function renderResults() {
+    if (!room || !room.keno || !room.keno.results) return;
+    $('resultsPanel').hidden = false;
+    $('resultsList').innerHTML = room.keno.results.map(r =>
+      '<li>' + (r.playerId === pid ? '⭐ ' : '') + bbEsc(r.name) + ' — ' + r.matches + ' ✓ · ' +
+      '<b>' + r.payout + ' ETB</b><br><small>' + (r.picks || []).join(', ') + '</small></li>').join('') || '<li>…</li>';
+  }
+  function render(r) {
+    room = r;
+    const you = r.you || {};
+    if (r.keno && r.keno.type) { if (boardType !== r.keno.type) { boardType = r.keno.type; myPicks = new Set(you.picks || []); buildBoard(); } }
+    if (you.picks && myPicks.size === 0) { myPicks = new Set(you.picks); buildBoard(); }
+    $('statusText').textContent = r.status === 'playing' ? '🎲 …' : r.status === 'finished' ? t('gameOverWord') : ('⏳ ' + (r.players ? r.players.length : 0));
+    $('startBtn').hidden = !(hostKey && r.status === 'lobby');
+    // payment panel (simplified; wallet-pay button wired once below)
+    const panel = $('payPanel');
+    if (r.entryFee > 0 && !you.paid && r.status === 'lobby') {
+      panel.hidden = false;
+      $('paySend').textContent = you.claimed ? t('pendingVerify') : t('paySend').replace('{fee}', r.entryFee);
+      $('payNums').textContent = t('telebirrLabel') + ': ' + r.payment.telebirr + ' · ' + t('cbeLabel') + ': ' + r.payment.cbe;
+      $('payBtn').disabled = !!you.claimed;
+    } else panel.hidden = true;
+    $('submitPicksBtn').disabled = !!you.picks || r.status !== 'lobby';
+    $('clearPicksBtn').disabled = !!you.picks || r.status !== 'lobby';
+    $('playerList').innerHTML = (r.players || []).map(p =>
+      '<li>' + bbEsc(p.name) + (p.id === pid ? ' ⭐' : '') + (p.paid ? ' ✓' : '') + '</li>').join('') || '<li>…</li>';
+    if (r.keno && r.keno.drawn && r.keno.drawn.length) startReveal(r.keno.drawn);
+    if (r.status === 'finished') renderResults();
+  }
+  async function poll() {
+    try {
+      const r = await fetch('/api/room?code=' + encodeURIComponent(code) + '&playerId=' + encodeURIComponent(pid));
+      if (!r.ok) { $('msg').textContent = t('errRoomNotFound'); if (pollInt) { clearInterval(pollInt); pollInt = null; } return; }
+      render(await r.json());
+    } catch (e) { $('msg').textContent = t('errGeneric'); }
+  }
+  buildBoard();
+  poll();
+  pollInt = setInterval(poll, 2000);
+  window.onLangChange = () => { if (room) render(room); };
+  if (typeof bbWalletPay === 'function') bbWalletPay('walletPayBtn', () => ({ code, playerId: pid }), () => poll());
+  if (typeof bbBindReceipt === 'function') bbBindReceipt('payImgFile', { refEl: 'payRef', msgEl: 'ocrMsg', imgKey: '__payImg', ocrKey: '__payOcr' });
+</script>
+</body></html>

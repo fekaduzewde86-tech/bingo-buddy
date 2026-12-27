@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ሰባ ደረጃ ጌም ዞን — Aviator</title>
+<link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+</head><body data-theme="midnight"><div class="app">
+  <div class="topbar"><a class="icon-btn" href="index.html" style="text-decoration:none;">🏠</a>
+    <div class="controls"><select id="themeSel" class="mini-select"><option value="midnight" data-i18n="thMidnight"></option><option value="gold" data-i18n="thGold"></option><option value="ethiopia" data-i18n="thEthiopia"></option></select>
+    <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button></div></div>
+  <div class="panel-box" id="accountBar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;"><span class="hint">👤</span></div>
+
+  <div class="panel-box">
+    <h2>✈️ <span data-i18n="aviatorGame">Aviator</span></h2>
+    <div class="avi-sky"><div class="avi-plane" id="plane" style="left:2%;">✈️</div></div>
+    <div class="avi-mult" id="multBig">1.00x</div>
+    <p class="hint" id="statusText" style="text-align:center;">…</p>
+    <button class="btn" id="startBtn" hidden>✈️ Take Off (Host)</button>
+    <button class="btn" id="cashBtn" data-i18n="cashOutBtn" disabled>💸 Cash Out</button>
+    <button class="btn ghost" id="walletPayBtn" data-i18n="payWithBalance" hidden></button>
+    <div id="payPanel" hidden>
+      <p class="hint" id="paySend"></p>
+      <p id="payNums" style="font-weight:800;"></p>
+      <label>Reference<input id="payRef" type="text"></label>
+      <input type="file" id="payImgFile" accept="image/*" hidden>
+      <p class="hint" id="ocrMsg"></p>
+      <button class="btn" id="payBtn" data-i18n="payConfirm"></button>
+    </div>
+    <p class="hint" id="msg"></p>
+  </div>
+
+  <div class="panel-box">
+    <h3>👥 Players</h3>
+    <ul class="plist" id="playerList"><li>…</li></ul>
+  </div>
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+<script src="app.js"></script><script src="i18n.js"></script><script src="theme.js"></script><script src="aviator-game.js"></script><script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  async function post(path, body) { const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); return r.json(); }
+  const q = new URLSearchParams(location.search);
+  const code = (q.get('code') || '').toUpperCase(), pid = q.get('pid') || '', hostKey = q.get('hostKey') || '';
+  let room = null, pollInt = null;
+
+  function updateCashLabel(m) {
+    const btn = $('cashBtn');
+    if (!room || !room.you) return;
+    const can = room.status === 'playing' && room.you.paid && !room.you.cashedOut;
+    btn.disabled = !can;
+    btn.textContent = can ? (t('cashOutBtn') + ' (' + Math.floor(room.entryFee * m) + ' ETB)') : t('cashOutBtn');
+  }
+  function displayLoop() {
+    const av = room && room.aviator;
+    if (av && av.startAt) {
+      if (room.status === 'playing') {
+        const el = (Date.now() - av.startAt) / 1000;
+        const m = Aviator.multAt(el);
+        $('multBig').textContent = m.toFixed(2) + 'x';
+        $('multBig').className = 'avi-mult';
+        $('plane').style.left = Math.min(84, 2 + el * 4) + '%';
+        $('plane').style.top = Math.max(12, 58 - el * 1.1) + '%';
+        $('statusText').textContent = t('tookOffWord');
+        updateCashLabel(m);
+      } else if (room.status === 'finished') {
+        $('multBig').textContent = (av.finalMult || 1).toFixed(2) + 'x 💥';
+        $('multBig').className = 'avi-mult avi-crashed';
+        $('plane').textContent = '💥';
+        $('statusText').textContent = t('crashedWord') + ' @ ' + (av.finalMult || 1).toFixed(2) + 'x';
+      }
+    }
+    requestAnimationFrame(displayLoop);
+  }
+  $('startBtn').addEventListener('click', async () => { await post('/api/start', { code, hostKey }); poll(); });
+  $('cashBtn').addEventListener('click', async () => {
+    const res = await post('/api/aviator-cashout', { code, playerId: pid });
+    if (res && res.ok) $('msg').textContent = '✅ ' + res.payout + ' ETB @' + res.mult + 'x';
+    else $('msg').textContent = (res && res.error) || t('errGeneric');
+    poll();
+  });
+  $('payBtn').addEventListener('click', async () => {
+    const ref = ($('payRef').value || '').trim();
+    const r = await post('/api/pay', { code, playerId: pid, ref, img: window.__payImg || null, ocr: window.__payOcr || '' });
+    if (r && r.ok) { $('msg').textContent = t('pendingVerify'); poll(); } else $('msg').textContent = (r && r.error) || t('errGeneric');
+  });
+
+  function render(r) {
+    room = r;
+    const you = r.you || {};
+    const av = r.aviator || {};
+    if (r.status === 'lobby') {
+      $('multBig').textContent = '1.00x'; $('multBig').className = 'avi-mult';
+      $('plane').textContent = '✈️'; $('plane').style.left = '2%'; $('plane').style.top = '58%';
+      $('statusText').textContent = '⏳ ' + (r.players ? r.players.length : 0) + ' — ' + r.entryFee + ' ETB';
+    }
+    if (r.status === 'playing') updateCashLabel(av.mult || 1);
+    if (r.status === 'finished') {
+      $('cashBtn').disabled = true;
+      $('msg').textContent = you.cashedOut ? ('✅ ' + you.cashedOut.payout + ' ETB @' + you.cashedOut.mult + 'x') : $('msg').textContent;
+    }
+    $('startBtn').hidden = !(hostKey && r.status === 'lobby');
+    const panel = $('payPanel');
+    if (r.entryFee > 0 && !you.paid && (r.status === 'lobby')) {
+      panel.hidden = false;
+      $('paySend').textContent = you.claimed ? t('pendingVerify') : t('paySend').replace('{fee}', r.entryFee);
+      $('payNums').textContent = t('telebirrLabel') + ': ' + r.payment.telebirr + ' · ' + t('cbeLabel') + ': ' + r.payment.cbe;
+      $('payBtn').disabled = !!you.claimed;
+    } else panel.hidden = true;
+    const cashMap = {};
+    (av.cashouts || []).forEach(c => { cashMap[c.playerId] = c; });
+    $('playerList').innerHTML = (r.players || []).map(p => {
+      const c = cashMap[p.id];
+      return '<li>' + bbEsc(p.name) + (p.id === pid ? ' ⭐' : '') + (p.paid ? ' ✓' : '') +
+        (c ? ' · 💸 ' + c.payout + ' ETB @' + c.mult + 'x' : (r.status === 'playing' ? ' · ✈️…' : '')) + '</li>';
+    }).join('') || '<li>…</li>';
+  }
+  async function poll() {
+    try {
+      const r = await fetch('/api/room?code=' + encodeURIComponent(code) + '&playerId=' + encodeURIComponent(pid));
+      if (!r.ok) { $('msg').textContent = t('errRoomNotFound'); if (pollInt) { clearInterval(pollInt); pollInt = null; } return; }
+      render(await r.json());
+    } catch (e) { $('msg').textContent = t('errGeneric'); }
+  }
+  poll();
+  pollInt = setInterval(poll, 1000);
+  requestAnimationFrame(displayLoop);
+  window.onLangChange = () => { if (room) render(room); };
+  if (typeof bbWalletPay === 'function') bbWalletPay('walletPayBtn', () => ({ code, playerId: pid }), () => poll());
+  if (typeof bbBindReceipt === 'function') bbBindReceipt('payImgFile', { refEl: 'payRef', msgEl: 'ocrMsg', imgKey: '__payImg', ocrKey: '__payOcr' });
+</script>
+</body></html>

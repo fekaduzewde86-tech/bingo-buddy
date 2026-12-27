@@ -311,3 +311,16 @@ body.home .hero .logo { font-size:clamp(22px,7vw,34px); }
 body.home .panel-box { padding:12px; gap:8px; }
 body.home .qrbox { margin-bottom:12px; }
 body.home .qr { width:190px; height:190px; }
+
+/* keno + aviator */
+.keno-board { display:grid; gap:6px; margin:10px 0; }
+.keno-board.b40 { grid-template-columns:repeat(8,1fr); }
+.keno-board.b80 { grid-template-columns:repeat(10,1fr); }
+.knum { aspect-ratio:1; border-radius:10px; border:1px solid var(--panel-border); background:var(--panel); color:var(--text); font-weight:800; font-size:15px; cursor:pointer; padding:0; }
+.knum.sel { background:var(--accent); color:#fff; border-color:var(--accent); }
+.knum.hit { background:#e74c3c; color:#fff; border-color:#e74c3c; }
+.keno-ball { display:inline-flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:50%; background:#facc15; color:#111827; font-weight:900; margin:3px; font-size:17px; }
+.avi-sky { position:relative; height:200px; border-radius:16px; overflow:hidden; background:linear-gradient(180deg,#7dd3fc,#e0f2fe); border:1px solid var(--panel-border); }
+.avi-plane { position:absolute; font-size:42px; top:58%; transform:translateY(-50%); }
+.avi-mult { font-size:56px; font-weight:900; text-align:center; margin:6px 0; }
+.avi-crashed { color:#e74c3c; }

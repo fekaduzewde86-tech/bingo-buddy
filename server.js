@@ -128,9 +128,9 @@ function createRoom({ pattern = 'line', entryFee = 20, prizeShare = 0, tipEnable
   do { code = genCode(); } while (rooms.has(code));
   const room = {
     code, hostKey: key(), pattern, payment: PAYMENT,
-    game: (game === 'block' || game === 'snake' || game === 'checkers' || game === 'pool' || game === 'billiards') ? game : 'bingo',
-    mode: game === 'snake' ? 'snake' : game === 'checkers' ? 'checkers' : game === 'pool' ? 'pool' : game === 'billiards' ? 'billiards' : (mode === 'classic' ? 'classic' : 'falling'),
-    target: (game === 'checkers' || game === 'pool') ? 0 : game === 'billiards' ? Math.max(1, Math.min(500, +target || 5)) : Math.min(50000, Math.max(10, +target || (game === 'snake' ? 25 : (game === 'block' ? 50 : 10000)))),
+    game: (game === 'block' || game === 'snake' || game === 'checkers' || game === 'pool' || game === 'billiards' || game === 'keno' || game === 'aviator') ? game : 'bingo',
+    mode: game === 'snake' ? 'snake' : game === 'checkers' ? 'checkers' : game === 'pool' ? 'pool' : game === 'billiards' ? 'billiards' : game === 'keno' ? (mode === 'keno80' ? 'keno80' : 'keno40') : game === 'aviator' ? 'aviator' : (mode === 'classic' ? 'classic' : 'falling'),
+    target: (game === 'checkers' || game === 'pool' || game === 'keno' || game === 'aviator') ? 0 : game === 'billiards' ? Math.max(1, Math.min(500, +target || 5)) : Math.min(50000, Math.max(10, +target || (game === 'snake' ? 25 : (game === 'block' ? 50 : 10000)))),
     duel: null, duelMode: duelMode === 'solo' ? 'solo' : 'pvp',
     playStartedAt: 0,
     name: String(name).trim().slice(0, 40),
@@ -156,6 +156,7 @@ function poolDuelPublic(room) {
   return d;
 }
 function publicRoom(room, playerId) {
+  if (room.game === 'aviator') updateAviator(room);
   const base = {
     code: room.code, name: room.name, hostName: room.hostName,
     pattern: room.pattern, game: room.game || 'bingo', mode: room.mode || 'falling', target: room.target || 0,
@@ -168,6 +169,8 @@ function publicRoom(room, playerId) {
       tipPaid: !!p.tipPaid, tipClaimed: !!p.tipClaimed
     })),
     winner: room.winner, duel: poolDuelPublic(room), duelMode: room.duelMode || 'pvp',
+    keno: room.game === 'keno' ? { type: room.mode, drawn: room.status === 'lobby' ? [] : (room.drawnNumbers || []), results: room.kenoResults || null, picksCount: room.players.filter(x => Array.isArray(x.picks)).length } : null,
+    aviator: room.game === 'aviator' ? { mult: room.flight ? +aviMultAt(room).toFixed(2) : 0, crashed: room.status === 'finished', finalMult: room.status === 'finished' && room.flight ? room.flight.crashPoint : null, startAt: room.flight ? room.flight.startAt : 0, budgetLeft: room.aviBudget || 0, hostTake: room.aviHostTake || 0, cashouts: (room.aviResults || []) } : null,
     tipEnabled: room.tipEnabled, tipAmount: room.tipAmount,
     startsAt: room.startsAt, waitSec: room.waitSec,
     payment: PAYMENT
@@ -178,7 +181,7 @@ function publicRoom(room, playerId) {
     if (p) base.you = {
       id: p.id, name: p.name, cards: p.cards,
       paid: !!p.paid, claimed: !!p.claimed, score: p.score || 0, lines: p.lines || 0, finished: !!p.finished, walletPaid: !!p.walletPaid, claimedRef: p.claimedRef || '', tipRef: p.tipRef || '', hasImg: !!p.claimImg,
-      tipPaid: !!p.tipPaid, tipClaimed: !!p.tipClaimed
+      tipPaid: !!p.tipPaid, tipClaimed: !!p.tipClaimed, picks: p.picks || null, cashedOut: p.cashedOut || null
     };
   }
   return base;
@@ -225,8 +228,83 @@ function claim(room, player, cardIndex, cells) {
 }
 
 /* ---------- room start (bingo cards or block scores) ---------- */
+/* ---------- Keno (40 / 80) — server draws + proportional prizes ---------- */
+const KENO_TYPES = {
+  keno40: { board: 40, pick: 5, draw: 10, weights: { 5: 100, 4: 12, 3: 2, 2: 0.3 } },
+  keno80: { board: 80, pick: 10, draw: 20, weights: { 10: 500, 9: 100, 8: 25, 7: 6, 6: 2, 5: 0.5, 4: 0.1 } }
+};
+function kenoDraw(type) {
+  const b = KENO_TYPES[type] || KENO_TYPES.keno40;
+  const pool = Array.from({ length: b.board }, (_, i) => i + 1);
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp; }
+  return pool.slice(0, b.draw);
+}
+function startKeno(room) {
+  const type = room.mode === 'keno80' ? 'keno80' : 'keno40';
+  const spec = KENO_TYPES[type];
+  room.drawnNumbers = kenoDraw(type);
+  const drawnSet = new Set(room.drawnNumbers);
+  const pool = prizePoolOf(room);
+  const entries = room.players
+    .filter(pl => (room.entryFee <= 0 || pl.paid) && Array.isArray(pl.picks) && pl.picks.length === spec.pick)
+    .map(pl => {
+      const matches = pl.picks.filter(n => drawnSet.has(n)).length;
+      return { playerId: pl.id, name: pl.name, picks: pl.picks, matches, weight: spec.weights[matches] || 0, payout: 0, userId: pl.userId };
+    });
+  const totalW = entries.reduce((s2, e) => s2 + e.weight, 0);
+  if (totalW > 0 && pool > 0) entries.forEach(e => { e.payout = Math.floor(pool * e.weight / totalW); });
+  entries.forEach(e => {
+    if (e.payout > 0 && e.userId) {
+      const u = [...usersByPhone.values()].find(x => x.id === e.userId);
+      if (u) { u.balance = (u.balance || 0) + e.payout; addLedger(u, 'keno-prize', e.payout, 'Keno room ' + room.code); }
+    }
+  });
+  room.kenoResults = entries.map(e => ({ playerId: e.playerId, name: e.name, picks: e.picks, matches: e.matches, weight: e.weight, payout: e.payout }));
+  room.status = 'finished'; room.finishedAt = Date.now(); room.paidOut = true;
+  saveData();
+}
+
+/* ---------- Aviator — server flight, cash-out payouts from the prize budget ---------- */
+const AVI_GROWTH = 1.08;
+function aviCrashPoint() {
+  const c = Math.max(1, 0.97 / (1 - Math.random()));
+  return Math.min(100, Math.floor(c * 100) / 100);
+}
+function aviMultAt(room) {
+  if (!room.flight) return 0;
+  if (room.status === 'finished') return room.flight.crashPoint;
+  const el = (Date.now() - room.flight.startAt) / 1000;
+  return Math.min(room.flight.crashPoint, Math.pow(AVI_GROWTH, Math.max(0, el)));
+}
+function updateAviator(room) {
+  if (room.game !== 'aviator' || room.status !== 'playing' || !room.flight) return;
+  if (Date.now() >= room.flight.crashAt) {
+    room.status = 'finished'; room.finishedAt = Date.now();
+    const totalIn = room.players.reduce((s2, pl) => s2 + (pl.paid ? room.entryFee : 0), 0);
+    const paidOut = (room.aviResults || []).reduce((s2, r) => s2 + r.payout, 0);
+    room.aviHostTake = Math.max(0, totalIn - paidOut);
+    saveData();
+  }
+}
+function startAviator(room) {
+  const cp = aviCrashPoint();
+  room.flight = { startAt: Date.now(), crashPoint: cp, crashAt: Date.now() + Math.log(Math.max(1, cp)) / Math.log(AVI_GROWTH) * 1000 };
+  room.aviBudget = prizePoolOf(room);
+  room.aviResults = [];
+}
+
 function startRoom(room) {
   room.winner = null; room.status = 'playing'; room.playStartedAt = Date.now();
+  if (room.game === 'keno') {
+    room.players.forEach(pl => { pl.cards = null; pl.score = 0; pl.lines = 0; pl.finished = false; pl.finishedAt = 0; pl.cashedOut = null; });
+    startKeno(room);
+    return;
+  }
+  if (room.game === 'aviator') {
+    room.players.forEach(pl => { pl.cards = null; pl.score = 0; pl.lines = 0; pl.finished = false; pl.finishedAt = 0; pl.cashedOut = null; });
+    startAviator(room);
+    return;
+  }
   if (room.game === 'billiards') {
     room.players.forEach(pl => { pl.cards = null; pl.score = 0; pl.lines = 0; pl.finished = false; pl.finishedAt = 0; });
     room.duel = { type: 'billiards', balls: Billiards.initialBalls(), scores: {}, players: room.duelMode === 'solo' ? [room.players[0].id, 'CPU'] : room.players.slice(0, 2).map(x => x.id), turn: room.players[0].id, seq: 0, shots: 0, lastShot: null };
@@ -659,6 +737,7 @@ async function apiPost(u, req, res) {
 
   if (p === '/api/join') {
     const linkedUser = body.token ? userByToken(body.token) : null;
+    if (room.game === 'aviator' && !linkedUser) return send(res, 400, { error: 'wallet-required' });
     const name = ((body.name || '').trim() || (linkedUser ? linkedUser.name : '')).slice(0, 20);
     if (!name) return send(res, 400, { error: 'name-required' });
     if (room.status !== 'lobby') return send(res, 400, { error: 'already-started' });
@@ -767,6 +846,37 @@ async function apiPost(u, req, res) {
     const opp = room.players.find(x => x.id !== player.id && room.duel.players.includes(x.id));
     duelFinish(room, opp || (room.duelMode === 'solo' ? cpuWinnerObj(room) : null), 'resign');
     return send(res, 200, { ok: true, winner: room.winner });
+  }
+  if (p === '/api/keno-pick') {
+    if (room.game !== 'keno' || room.status !== 'lobby') return send(res, 400, { error: 'not-keno-lobby' });
+    const player = room.players.find(x => x.id === body.playerId);
+    if (!player) return send(res, 404, { error: 'player-not-found' });
+    const spec = KENO_TYPES[room.mode === 'keno80' ? 'keno80' : 'keno40'];
+    const picks = [...new Set((body.picks || []).map(n => parseInt(n, 10)).filter(n => Number.isInteger(n) && n >= 1 && n <= spec.board))].sort((a, b) => a - b);
+    if (picks.length !== spec.pick) return send(res, 400, { error: 'bad-picks', need: spec.pick });
+    player.picks = picks;
+    return send(res, 200, { ok: true, picks: player.picks });
+  }
+  if (p === '/api/aviator-cashout') {
+    if (room.game !== 'aviator') return send(res, 400, { error: 'not-aviator' });
+    updateAviator(room);
+    const player = room.players.find(x => x.id === body.playerId);
+    if (!player) return send(res, 404, { error: 'player-not-found' });
+    if (room.status !== 'playing') return send(res, 400, { error: 'flight-over', finalMult: room.flight ? room.flight.crashPoint : 1 });
+    if (room.entryFee > 0 && !player.paid) return send(res, 400, { error: 'not-paid' });
+    if (player.cashedOut) return send(res, 200, { ok: true, already: true, payout: player.cashedOut.payout, mult: player.cashedOut.mult });
+    const mult = aviMultAt(room);
+    let payout = Math.min(Math.floor(room.entryFee * mult), room.aviBudget || 0);
+    if (payout <= 0) return send(res, 400, { error: 'pool-empty' });
+    room.aviBudget -= payout;
+    player.cashedOut = { mult: +mult.toFixed(2), payout, at: Date.now() };
+    room.aviResults.push({ playerId: player.id, name: player.name, mult: player.cashedOut.mult, payout });
+    if (player.userId) {
+      const u = [...usersByPhone.values()].find(x => x.id === player.userId);
+      if (u) { u.balance = (u.balance || 0) + payout; addLedger(u, 'aviator-prize', payout, 'Aviator room ' + room.code + ' @' + player.cashedOut.mult + 'x'); }
+    }
+    saveData();
+    return send(res, 200, { ok: true, payout, mult: player.cashedOut.mult, budgetLeft: room.aviBudget });
   }
   if (p === '/api/pool-shot') {
     if (!Pool) return send(res, 500, { error: 'pool-engine-missing' });

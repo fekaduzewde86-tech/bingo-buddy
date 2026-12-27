@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ሰባ ደረጃ ጌም ዞን — Keno Host</title>
+<link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+</head><body data-theme="midnight"><div class="app">
+  <div class="topbar"><a class="icon-btn" href="index.html" style="text-decoration:none;">🏠</a>
+    <div class="controls"><select id="themeSel" class="mini-select"><option value="midnight" data-i18n="thMidnight"></option><option value="gold" data-i18n="thGold"></option><option value="ethiopia" data-i18n="thEthiopia"></option></select>
+    <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button></div></div>
+  <div class="panel-box" id="accountBar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;"><span class="hint">👤</span></div>
+
+  <div class="panel-box" id="createPanel">
+    <h2>🎱 Keno — Host a Room</h2>
+    <label><span data-i18n="kenoTypeWord">Keno type</span>
+      <select id="kenoTypeSel"><option value="keno40" data-i18n="keno40Game">🎱 Keno 40</option><option value="keno80" data-i18n="keno80Game">🎱 Keno 80</option></select></label>
+    <label>Entry fee (Birr)<input id="entryFee" type="number" min="0" value="10"></label>
+    <label>Room name (optional)<input id="roomName" type="text" placeholder=""></label>
+    <label>Your name<input id="hostName" type="text"></label>
+    <label>Wait time before auto-draw
+      <select id="waitSec"><option value="0">0s</option><option value="30">30s</option><option value="60" selected>60s</option><option value="120">120s</option></select></label>
+    <p class="hint" data-i18n="sendFirstNote"></p>
+    <button class="btn" id="createBtn">🎬 Create Keno Room</button>
+    <p class="hint" id="hostMsg"></p>
+  </div>
+
+  <div class="panel-box" id="lobbyPanel" hidden>
+    <h2>🎱 <span data-i18n="keno40Game">Keno</span> — <span id="roomCode"></span></h2>
+    <p class="hint" id="shareLink" style="word-break:break-all;"></p>
+    <img id="qr" class="qr" alt="QR" hidden>
+    <p class="hint">Players: <b id="playerCount">0</b></p>
+    <ul class="plist" id="playerList"><li>…</li></ul>
+    <button class="btn" id="playBtn">🎮 Play as Host</button>
+    <button class="btn off" id="closeBtn">Close Room</button>
+  </div>
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+<script src="app.js"></script><script src="i18n.js"></script><script src="theme.js"></script><script src="keno-game.js"></script><script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  async function post(path, body) { const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); return r.json(); }
+  const q = new URLSearchParams(location.search);
+  if (q.get('type') === 'keno80' || q.get('type') === 'keno40') $('kenoTypeSel').value = q.get('type');
+  let code = '', hostKey = '', pollInt = null;
+  function msg(t) { $('hostMsg').textContent = t || ''; }
+  async function poll() {
+    if (!code) return;
+    try {
+      const r = await fetch('/api/host?code=' + encodeURIComponent(code) + '&hostKey=' + encodeURIComponent(hostKey));
+      if (!r.ok) return;
+      const room = await r.json();
+      $('playerCount').textContent = room.players.length;
+      $('playerList').innerHTML = room.players.map(p => '<li>' + bbEsc(p.name) + (p.paid ? ' ✓' : '') + '</li>').join('') || '<li>…</li>';
+    } catch (e) {}
+  }
+  $('createBtn').addEventListener('click', async () => {
+    const res = await post('/api/create', {
+      game: 'keno', mode: $('kenoTypeSel').value, target: 0,
+      entryFee: +$('entryFee').value || 0, prizeShare: 80, tipEnabled: false,
+      name: $('roomName').value, hostName: $('hostName').value, waitSec: $('waitSec').value
+    });
+    if (!res || !res.code) { msg(t('errGeneric')); return; }
+    code = res.code; hostKey = res.hostKey;
+    $('createPanel').hidden = true; $('lobbyPanel').hidden = false;
+    $('roomCode').textContent = code;
+    const link = location.origin + '/keno-join.html?code=' + code + '&type=' + $('kenoTypeSel').value;
+    $('shareLink').textContent = link;
+    wireQr('qr', link, 180);
+    poll(); pollInt = setInterval(poll, 2500);
+    window.scrollTo(0, 0);
+  });
+  $('playBtn').addEventListener('click', async () => {
+    const name = ($('hostName').value || '').trim() || 'Host';
+    const token = (typeof bbToken === 'function') ? bbToken() : '';
+    const res = await post('/api/join', { code, name, token });
+    if (res && res.playerId) location.href = 'keno-play.html?code=' + code + '&pid=' + res.playerId + '&hostKey=' + hostKey;
+    else msg((res && res.error) || t('errGeneric'));
+  });
+  $('closeBtn').addEventListener('click', async () => { await post('/api/close', { code, hostKey }); location.href = 'index.html'; });
+  window.onLangChange = () => poll();
+</script>
+</body></html>

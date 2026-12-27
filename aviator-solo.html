@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ሰባ ደረጃ ጌም ዞን — Aviator Solo</title>
+<link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+</head><body data-theme="midnight"><div class="app">
+  <div class="topbar"><a class="icon-btn" href="index.html" style="text-decoration:none;">🏠</a>
+    <div class="controls"><select id="themeSel" class="mini-select"><option value="midnight" data-i18n="thMidnight"></option><option value="gold" data-i18n="thGold"></option><option value="ethiopia" data-i18n="thEthiopia"></option></select>
+    <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button></div></div>
+  <div class="panel-box" id="accountBar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;"><span class="hint">👤</span></div>
+
+  <div class="panel-box">
+    <h2>✈️ <span data-i18n="aviatorGame">Aviator</span></h2>
+    <p style="text-align:center;font-weight:900;">💰 <span id="fakeBalance">1000</span> ETB</p>
+    <div class="avi-sky"><div class="avi-plane" id="plane" style="left:2%;">✈️</div></div>
+    <div class="avi-mult" id="multBig">1.00x</div>
+    <p class="hint" id="statusText" style="text-align:center;">…</p>
+    <label><span data-i18n="aviatorBetWord">Bet (Birr)</span>
+      <select id="betSel"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></label>
+    <button class="btn" id="startBtn">✈️ Take Off</button>
+    <button class="btn" id="cashBtn" data-i18n="cashOutBtn" disabled>💸 Cash Out</button>
+    <p class="hint" id="soloMsg"></p>
+    <p class="hint">🆓 <span data-i18n="freePracticeWord">Free practice</span> · <a href="aviator-host.html" data-i18n="hostShort">🎬 Host</a> <span data-i18n="aviatorGame">Aviator</span> →</p>
+  </div>
+
+  <div class="panel-box">
+    <h3>🕘 Recent flights</h3>
+    <ul class="plist" id="historyList"><li>…</li></ul>
+  </div>
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+<script src="app.js"></script><script src="i18n.js"></script><script src="theme.js"></script><script src="aviator-game.js"></script><script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  let balance = 1000, flying = false, startAt = 0, crashAtMs = 0, crashMult = 1, cashed = false, history = [];
+  function renderBalance() { $('fakeBalance').textContent = balance; }
+  function renderHistory() {
+    $('historyList').innerHTML = history.length ? history.slice(0, 8).map(h => '<li>' + h + '</li>').join('') : '<li>…</li>';
+  }
+  function endFlight(cashedOut, mult) {
+    flying = false;
+    $('cashBtn').disabled = true;
+    $('startBtn').disabled = false;
+    const bet = +$('betSel').value;
+    if (cashedOut) {
+      const win = Math.floor(bet * mult);
+      balance += win;
+      $('soloMsg').textContent = '✅ +' + win + ' ETB @' + mult.toFixed(2) + 'x';
+      history.unshift('💸 ' + mult.toFixed(2) + 'x → +' + win + ' ETB');
+    } else {
+      $('soloMsg').textContent = t('crashedWord') + ' @' + mult.toFixed(2) + 'x';
+      history.unshift('💥 ' + mult.toFixed(2) + 'x');
+    }
+    $('plane').textContent = cashedOut ? '✈️' : '💥';
+    $('multBig').className = 'avi-mult' + (cashedOut ? '' : ' avi-crashed');
+    renderBalance(); renderHistory();
+  }
+  function loop(now) {
+    if (flying) {
+      const el = (now - startAt) / 1000;
+      const m = Math.min(crashMult, Aviator.multAt(el));
+      $('multBig').textContent = m.toFixed(2) + 'x';
+      $('plane').style.left = Math.min(84, 2 + el * 4) + '%';
+      $('plane').style.top = Math.max(12, 58 - el * 1.1) + '%';
+      $('statusText').textContent = t('tookOffWord');
+      const bet = +$('betSel').value;
+      $('cashBtn').textContent = t('cashOutBtn') + ' (' + Math.floor(bet * m) + ' ETB)';
+      if (now >= crashAtMs) endFlight(false, crashMult);
+    }
+    requestAnimationFrame(loop);
+  }
+  $('startBtn').addEventListener('click', () => {
+    if (flying) return;
+    const bet = +$('betSel').value;
+    if (bet > balance) { $('soloMsg').textContent = t('insufficientFunds'); return; }
+    balance -= bet; renderBalance();
+    crashMult = Aviator.crashPoint();
+    startAt = performance.now();
+    crashAtMs = startAt + Aviator.crashTime(crashMult) * 1000;
+    flying = true; cashed = false;
+    $('plane').textContent = '✈️';
+    $('multBig').className = 'avi-mult';
+    $('soloMsg').textContent = ''; $('statusText').textContent = t('tookOffWord');
+    $('startBtn').disabled = true;
+    $('cashBtn').disabled = false;
+  });
+  $('cashBtn').addEventListener('click', () => {
+    if (!flying || cashed) return;
+    cashed = true;
+    const el = (performance.now() - startAt) / 1000;
+    endFlight(true, Math.min(crashMult, Aviator.multAt(el)));
+  });
+  renderBalance(); renderHistory();
+  requestAnimationFrame(loop);
+  window.onLangChange = () => { $('cashBtn').textContent = t('cashOutBtn'); };
+</script>
+</body></html>

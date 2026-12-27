@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ሰባ ደረጃ ጌም ዞን — Keno Solo</title>
+<link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+</head><body data-theme="midnight"><div class="app">
+  <div class="topbar"><a class="icon-btn" href="index.html" style="text-decoration:none;">🏠</a>
+    <div class="controls"><select id="themeSel" class="mini-select"><option value="midnight" data-i18n="thMidnight"></option><option value="gold" data-i18n="thGold"></option><option value="ethiopia" data-i18n="thEthiopia"></option></select>
+    <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button></div></div>
+  <div class="panel-box" id="accountBar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;"><span class="hint">👤</span></div>
+
+  <div class="panel-box">
+    <h2>🎱 <span id="gameTitle">Keno 40</span></h2>
+    <div class="mode-row">
+      <button class="btn" id="type40Btn" data-i18n="keno40Game">🎱 Keno 40</button>
+      <button class="btn off" id="type80Btn" data-i18n="keno80Game">🎱 Keno 80</button>
+    </div>
+    <h3>🔢 <span data-i18n="yourPicksWord">Your numbers</span> · <span id="pickCount">0/5</span></h3>
+    <div class="keno-board b40" id="kenoBoard"></div>
+    <div class="mode-row">
+      <button class="btn off" id="clearBtn" data-i18n="clearPicksBtn">Clear</button>
+      <button class="btn off" id="randomBtn">🎲 Random</button>
+    </div>
+    <button class="btn" id="drawBtn" data-i18n="kenoDrawBtn">🎲 Draw</button>
+    <p class="hint" id="soloMsg"></p>
+    <div id="drawnBalls"></div>
+    <p id="resultText" style="font-weight:900;font-size:18px;text-align:center;"></p>
+    <p class="hint">🆓 <span data-i18n="freePracticeWord">Free practice</span> · <a href="keno-host.html" data-i18n="hostShort">🎬 Host</a> <span data-i18n="keno40Game">Keno</span> →</p>
+  </div>
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+<script src="app.js"></script><script src="i18n.js"></script><script src="theme.js"></script><script src="keno-game.js"></script><script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  let boardType = q.get('type') === 'keno80' ? 'keno80' : 'keno40';
+  let myPicks = new Set(), drawing = false;
+  function spec() { return Keno.TYPES[boardType]; }
+  function buildBoard() {
+    const sp = spec();
+    $('gameTitle').textContent = boardType === 'keno80' ? t('keno80Game') : t('keno40Game');
+    $('type40Btn').className = 'btn' + (boardType === 'keno40' ? '' : ' off');
+    $('type80Btn').className = 'btn' + (boardType === 'keno80' ? '' : ' off');
+    $('kenoBoard').className = 'keno-board ' + (boardType === 'keno80' ? 'b80' : 'b40');
+    $('kenoBoard').innerHTML = '';
+    for (let n = 1; n <= sp.board; n++) {
+      const b = document.createElement('button');
+      b.className = 'knum' + (myPicks.has(n) ? ' sel' : '');
+      b.textContent = n; b.dataset.n = n;
+      b.addEventListener('click', () => togglePick(n));
+      $('kenoBoard').appendChild(b);
+    }
+    $('pickCount').textContent = myPicks.size + '/' + sp.pick;
+  }
+  function togglePick(n) {
+    if (drawing) return;
+    if (myPicks.has(n)) myPicks.delete(n);
+    else { if (myPicks.size >= spec().pick) { $('soloMsg').textContent = 'Max ' + spec().pick + ' numbers'; return; } myPicks.add(n); }
+    $('soloMsg').textContent = '';
+    buildBoard();
+  }
+  function setType(tp) { if (drawing) return; boardType = tp; myPicks.clear(); $('drawnBalls').innerHTML = ''; $('resultText').textContent = ''; buildBoard(); }
+  $('type40Btn').addEventListener('click', () => setType('keno40'));
+  $('type80Btn').addEventListener('click', () => setType('keno80'));
+  $('clearBtn').addEventListener('click', () => { if (drawing) return; myPicks.clear(); buildBoard(); });
+  $('randomBtn').addEventListener('click', () => {
+    if (drawing) return;
+    myPicks = new Set(Keno.drawNumbers(boardType).slice(0, spec().pick));
+    // drawNumbers returns `draw` count; random picks need pick-count unique numbers:
+    const pool = Array.from({ length: spec().board }, (_, i) => i + 1);
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp; }
+    myPicks = new Set(pool.slice(0, spec().pick));
+    buildBoard();
+  });
+  $('drawBtn').addEventListener('click', () => {
+    if (drawing) return;
+    if (myPicks.size !== spec().pick) { $('soloMsg').textContent = 'Pick exactly ' + spec().pick + ' numbers'; return; }
+    drawing = true;
+    $('resultText').textContent = ''; $('drawnBalls').innerHTML = '';
+    document.querySelectorAll('#kenoBoard .knum').forEach(el => el.classList.remove('hit'));
+    const drawn = Keno.drawNumbers(boardType);
+    let i = 0;
+    const int = setInterval(() => {
+      if (i >= drawn.length) {
+        clearInterval(int); drawing = false;
+        const m = Keno.countMatches(myPicks, drawn);
+        const set = new Set(drawn);
+        document.querySelectorAll('#kenoBoard .knum').forEach(el => { if (set.has(+el.dataset.n)) el.classList.add('hit'); });
+        $('resultText').textContent = '🎉 ' + m + ' ' + t('matchesWord') + (m >= 3 ? '!' : '');
+        return;
+      }
+      const s = document.createElement('span'); s.className = 'keno-ball'; s.textContent = drawn[i++];
+      $('drawnBalls').appendChild(s);
+    }, 450);
+  });
+  buildBoard();
+  window.onLangChange = () => buildBoard();
+</script>
+</body></html>

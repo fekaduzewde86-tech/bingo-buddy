@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ሰባ ደረጃ ጌም ዞን — Join Aviator</title>
+<link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#141e30">
+</head><body data-theme="midnight"><div class="app">
+  <div class="topbar"><a class="icon-btn" href="index.html" style="text-decoration:none;">🏠</a>
+    <div class="controls"><select id="themeSel" class="mini-select"><option value="midnight" data-i18n="thMidnight"></option><option value="gold" data-i18n="thGold"></option><option value="ethiopia" data-i18n="thEthiopia"></option></select>
+    <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button></div></div>
+  <div class="panel-box" id="accountBar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;"><span class="hint">👤</span></div>
+
+  <div class="panel-box">
+    <h2>✈️ <span data-i18n="aviatorGame">Aviator</span></h2>
+    <p class="hint" data-i18n="walletRequiredWord">Please log in with your wallet to play Aviator.</p>
+    <label>Room code<input id="codeInput" type="text" style="text-transform:uppercase;"></label>
+    <button class="btn" id="joinBtn">🚪 Join Room</button>
+    <p class="hint" id="joinMsg"></p>
+  </div>
+
+  <div class="panel-box">
+    <h3>Open Aviator rooms</h3>
+    <ul class="plist" id="roomList" style="min-height:44px;"><li>…</li></ul>
+    <button class="btn off" id="refreshBtn">🔄 Refresh</button>
+  </div>
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+<script src="app.js"></script><script src="i18n.js"></script><script src="theme.js"></script><script src="aviator-game.js"></script><script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  async function post(path, body) { const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); return r.json(); }
+  const q = new URLSearchParams(location.search);
+  if (q.get('code')) $('codeInput').value = q.get('code').toUpperCase();
+  async function doJoin(code) {
+    const token = (typeof bbToken === 'function') ? bbToken() : '';
+    if (!token) { $('joinMsg').textContent = t('walletRequiredWord'); return; }
+    const u = (typeof bbUser === 'function') ? bbUser() : null;
+    const name = (u && u.name) || 'Player';
+    const res = await post('/api/join', { code: (code || '').toUpperCase(), name, token });
+    if (res && res.playerId) location.href = 'aviator-play.html?code=' + code.toUpperCase() + '&pid=' + res.playerId;
+    else $('joinMsg').textContent = (res && (res.error === 'already-started' ? t('errAlreadyStarted') : res.error)) || t('errGeneric');
+  }
+  $('joinBtn').addEventListener('click', () => doJoin($('codeInput').value.trim()));
+  async function loadRooms() {
+    $('roomList').innerHTML = '<li>…</li>';
+    try {
+      const r = await fetch('/api/lobby'); const d = await r.json();
+      const rooms = (d.rooms || d || []).filter(x => x.game === 'aviator' && x.status === 'lobby');
+      $('roomList').innerHTML = rooms.length ? rooms.map(x =>
+        '<li><b>' + bbEsc(x.name || x.code) + '</b> · ✈️ ' + x.entryFee + ' ETB · 👥 ' + x.players +
+        ' <button class="btn off" style="float:right;padding:4px 12px;" data-code="' + bbEsc(x.code) + '">Join</button></li>').join('')
+        : '<li>' + t('noRoomsWord') + '</li>';
+      $('roomList').querySelectorAll('button[data-code]').forEach(b => b.addEventListener('click', () => doJoin(b.dataset.code)));
+    } catch (e) { $('roomList').innerHTML = '<li>' + t('errGeneric') + '</li>'; }
+  }
+  $('refreshBtn').addEventListener('click', loadRooms);
+  loadRooms();
+</script>
+</body></html>
