@@ -26,6 +26,7 @@
         <option value="ethiopia" data-i18n="thEthiopia"></option>
       </select>
       <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+      <button id="pauseBtn" class="mini-btn">⏸</button>
       <button id="howtoBtn" class="mini-btn" data-i18n="howToPlay"></button>
     </div>
   </div>
@@ -110,6 +111,11 @@
   <button class="btn" id="playAgain" style="max-width:260px" data-i18n="newGame"></button>
 </div>
 
+<div class="game-pause-overlay" id="pauseOverlay" hidden>
+  <div data-i18n="bbPaused">⏸ Paused</div>
+  <button class="bb-pill" id="resumeBtn" data-i18n="bbResume">▶ Resume</button>
+  <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
+</div>
 <script src="app.js"></script>
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
@@ -416,6 +422,24 @@ $('newBtn').textContent = t('newGame');
 $('bingoBtn').textContent = t('bingo');
 $('playAgain').textContent = t('newGame');
 newGame();
+
+  /* pause button (v48) */
+  let bingoPauseStart = 0, wasAuto = false;
+  let gamePaused = false;
+  function setGamePaused(p) {
+    gamePaused = !!p;
+    const ov = $('pauseOverlay'); if (ov) ov.hidden = !gamePaused;
+    const pb = $('pauseBtn'); if (pb) pb.textContent = gamePaused ? '▶' : '⏸';
+    if (gamePaused) { bingoPauseStart = Date.now(); wasAuto = !!autoTimer; if (autoTimer) { clearInterval(autoTimer); autoTimer = null; } }
+    else { if (startTime && bingoPauseStart) startTime += Date.now() - bingoPauseStart; bingoPauseStart = 0; if (wasAuto && !autoTimer) autoTimer = setInterval(callNumber, 2500); wasAuto = false; }
+  }
+  if ($('pauseBtn')) $('pauseBtn').addEventListener('click', () => setGamePaused(!gamePaused));
+  if ($('resumeBtn')) $('resumeBtn').addEventListener('click', () => setGamePaused(false));
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setGamePaused(!gamePaused);
+  });
 </script>
 </body>
 </html>

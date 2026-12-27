@@ -29,6 +29,7 @@
       <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
       <span class="bb-pill grow" id="pGroupPill">🎱</span>
       <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+      <button class="bb-pill" id="pauseBtn">⏸</button>
       <button class="bb-pill" id="langBtn" data-i18n="langBtn">አማርኛ</button>
     </div>
 
@@ -57,6 +58,11 @@
   <a class="btn ghost" href="index.html" style="max-width:280px;text-decoration:none;text-align:center;" data-i18n="backHome"></a>
 </div>
 
+<div class="game-pause-overlay" id="pauseOverlay" hidden>
+  <div data-i18n="bbPaused">⏸ Paused</div>
+  <button class="bb-pill" id="resumeBtn" data-i18n="bbResume">▶ Resume</button>
+  <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
+</div>
 <script src="app.js"></script>
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
@@ -169,8 +175,10 @@ function drawBall(id, x, y) {
     if (!frames || !frames.length) { done && done(); return; }
     animating = true;
     const ids = balls.map(b => b.id);
-    const start = performance.now();
+    let start = performance.now(), animPauseStart = 0;
     function step(now) {
+      if (gamePaused) { if (!animPauseStart) animPauseStart = now; requestAnimationFrame(step); return; }
+      if (animPauseStart) { start += now - animPauseStart; animPauseStart = 0; }
       const idx = Math.floor((now - start) / 33);
       if (idx >= frames.length) { animating = false; done && done(); return; }
       draw(frames[idx].map((pos, i) => ({ id: ids[i], x: pos[0], y: pos[1] })), false);
@@ -213,7 +221,7 @@ function ballName(id) { return id === 0 ? t('whiteBallWord') : id === 1 ? t('yel
       if (points[shooter] >= GOAL) { render(); finish(shooter); return; }
       turn = sim.scored ? shooter : (shooter === 'me' ? 'cpu' : 'me');
       render();
-      if (turn === 'cpu') setTimeout(cpuShot, 650);
+      if (turn === 'cpu') setTimeout(function tryCpu() { if (gamePaused) { setTimeout(tryCpu, 300); return; } cpuShot(); }, 650);
     });
   }
   function cpuShot() {
@@ -288,6 +296,21 @@ function ballName(id) { return id === 0 ? t('whiteBallWord') : id === 1 ? t('yel
   window.onLangChange = () => { render(); };
   loadBal();
   newGame();
+
+  /* pause button (v48) */
+  let gamePaused = false;
+  function setGamePaused(p) {
+    gamePaused = !!p;
+    const ov = $('pauseOverlay'); if (ov) ov.hidden = !gamePaused;
+    const pb = $('pauseBtn'); if (pb) pb.textContent = gamePaused ? '▶' : '⏸';
+  }
+  if ($('pauseBtn')) $('pauseBtn').addEventListener('click', () => setGamePaused(!gamePaused));
+  if ($('resumeBtn')) $('resumeBtn').addEventListener('click', () => setGamePaused(false));
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setGamePaused(!gamePaused);
+  });
 </script>
 </body>
 </html>

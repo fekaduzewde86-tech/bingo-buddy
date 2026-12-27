@@ -1,35 +1,58 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8">
+<html lang="en">
+<head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ሰባ ደረጃ ጌም ዞን — Aviator Solo</title>
-<link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>✈️ Aviator Solo — ሰባ ደረጃ ጌም ዞን</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#141e30">
-</head><body data-theme="midnight"><div class="app">
-  <div class="topbar"><a class="icon-btn" href="index.html" style="text-decoration:none;">🏠</a>
-    <div class="controls"><select id="themeSel" class="mini-select"><option value="midnight" data-i18n="thMidnight"></option><option value="gold" data-i18n="thGold"></option><option value="ethiopia" data-i18n="thEthiopia"></option></select>
-    <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button></div></div>
-  <div class="panel-box" id="accountBar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;"><span class="hint">👤</span></div>
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="bb-stage">
+    <div class="bb-appbar">
+      <a class="bb-iconbtn" href="index.html">🏠</a>
+      <div class="bb-title" data-i18n="aviatorGame">✈️ Aviator</div>
+      <button class="bb-iconbtn" id="gearBtn">⚙️</button>
+      <select id="themeSel" class="mini-select" style="display:none">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+    </div>
 
-  <div class="panel-box">
-    <h2>✈️ <span data-i18n="aviatorGame">Aviator</span></h2>
-    <p style="text-align:center;font-weight:900;">💰 <span id="fakeBalance">1000</span> ETB</p>
+    <div class="bb-row">
+      <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
+      <span class="bb-pill grow" data-i18n="aviatorGame">✈️ Aviator</span>
+      <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+      <button class="bb-pill" id="pauseBtn">⏸</button>
+      <button class="bb-pill" id="langBtn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+
+    <p style="text-align:center;font-weight:900;margin-top:10px;">💰 <span id="fakeBalance">1000</span> ETB</p>
     <div class="avi-sky"><div class="avi-plane" id="plane" style="left:2%;">✈️</div></div>
     <div class="avi-mult" id="multBig">1.00x</div>
     <p class="hint" id="statusText" style="text-align:center;">…</p>
     <label><span data-i18n="aviatorBetWord">Bet (Birr)</span>
       <select id="betSel"><option value="5">5</option><option value="10" selected>10</option><option value="20">20</option><option value="50">50</option><option value="100">100</option></select></label>
-    <button class="btn" id="startBtn">✈️ Take Off</button>
+    <button class="btn" id="startBtn" data-i18n="takeOffWord">✈️ Take Off</button>
     <button class="btn" id="cashBtn" data-i18n="cashOutBtn" disabled>💸 Cash Out</button>
-    <p class="hint" id="soloMsg"></p>
-    <p class="hint">🆓 <span data-i18n="freePracticeWord">Free practice</span> · <a href="aviator-host.html" data-i18n="hostShort">🎬 Host</a> <span data-i18n="aviatorGame">Aviator</span> →</p>
-  </div>
-
-  <div class="panel-box">
-    <h3>🕘 Recent flights</h3>
+    <p class="hint" id="soloMsg" style="text-align:center;min-height:1.3em;"></p>
+    <h3 style="margin-top:12px;">🕘 <span data-i18n="recentFlightsWord">Recent flights</span></h3>
     <ul class="plist" id="historyList"><li>…</li></ul>
   </div>
+
+  <p class="hint center">🆓 <span data-i18n="freePracticeWord">Free practice</span> · <a href="aviator-host.html" data-i18n="hostShort" style="color:var(--accent);font-weight:800;">🎬 Host</a> →</p>
   <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+<div class="game-pause-overlay" id="pauseOverlay" hidden>
+  <div data-i18n="bbPaused">⏸ Paused</div>
+  <button class="bb-pill" id="resumeBtn" data-i18n="bbResume">▶ Resume</button>
+  <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
 </div>
 <script src="app.js"></script><script src="i18n.js"></script><script src="theme.js"></script><script src="aviator-game.js"></script><script src="wallet-ui.js"></script>
 <script>
@@ -59,7 +82,7 @@
     renderBalance(); renderHistory();
   }
   function loop(now) {
-    if (flying) {
+    if (flying && !gamePaused) {
       const el = (now - startAt) / 1000;
       const m = Math.min(crashMult, Aviator.multAt(el));
       $('multBig').textContent = m.toFixed(2) + 'x';
@@ -96,5 +119,43 @@
   renderBalance(); renderHistory();
   requestAnimationFrame(loop);
   window.onLangChange = () => { $('cashBtn').textContent = t('cashOutBtn'); };
+  $('gearBtn').addEventListener('click', () => {
+    const sel = $('themeSel');
+    const order = ['midnight', 'gold', 'ethiopia'];
+    sel.value = order[(order.indexOf(sel.value) + 1) % order.length];
+    sel.dispatchEvent(new Event('change'));
+  });
+  async function loadBal() {
+    try {
+      const fmt = n => (n || 0).toLocaleString('en-US');
+      const u = (typeof bbUser === 'function') ? bbUser() : null;
+      if (u && u.balance != null) $('balPill').textContent = '💰 ' + fmt(u.balance) + ' ETB';
+      if (typeof bbToken === 'function' && bbToken() && typeof bbMe === 'function') {
+        const me = await bbMe();
+        if (me && me.user) $('balPill').textContent = '💰 ' + fmt(me.user.balance) + ' ETB';
+      }
+    } catch (e) {}
+  }
+  loadBal();
+
+  /* pause button (v48) */
+  let aviPauseStart = 0;
+  let gamePaused = false;
+  function setGamePaused(p) {
+    gamePaused = !!p;
+    const ov = $('pauseOverlay'); if (ov) ov.hidden = !gamePaused;
+    const pb = $('pauseBtn'); if (pb) pb.textContent = gamePaused ? '▶' : '⏸';
+    if (flying) {
+      if (gamePaused) { aviPauseStart = performance.now(); }
+      else if (aviPauseStart) { const d = performance.now() - aviPauseStart; startAt += d; crashAtMs += d; aviPauseStart = 0; }
+    }
+  }
+  if ($('pauseBtn')) $('pauseBtn').addEventListener('click', () => setGamePaused(!gamePaused));
+  if ($('resumeBtn')) $('resumeBtn').addEventListener('click', () => setGamePaused(false));
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setGamePaused(!gamePaused);
+  });
 </script>
 </body></html>

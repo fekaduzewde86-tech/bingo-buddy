@@ -53,6 +53,7 @@
       <a class="bb-pill" href="checkers-join.html" data-i18n="bbMenu">← Menu</a>
       <span class="bb-pill grow" id="pSidePill">♟</span>
       <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+      <button class="bb-pill" id="pauseBtn">⏸</button>
     </div>
     <div id="ckTurn" style="text-align:center;font-weight:900;font-size:19px;margin:8px 0 2px;min-height:1.4em;"></div>
     <div id="ckCounts" style="text-align:center;font-weight:800;font-size:15px;margin-bottom:6px;"></div>
@@ -75,6 +76,11 @@
   <p class="fineprint" data-i18n="fineprint"></p>
 </div>
 
+<div class="game-pause-overlay" id="pauseOverlay" hidden>
+  <div data-i18n="bbPaused">⏸ Paused</div>
+  <button class="bb-pill" id="resumeBtn" data-i18n="bbResume">▶ Resume</button>
+  <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
+</div>
 <script src="app.js"></script>
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
@@ -265,6 +271,21 @@
   loadBal();
   poll();
   pollInt = setInterval(poll, 1500);
+
+  /* pause button (v48) */
+  let gamePaused = false;
+  function setGamePaused(p) {
+    gamePaused = !!p;
+    const ov = $('pauseOverlay'); if (ov) ov.hidden = !gamePaused;
+    const pb = $('pauseBtn'); if (pb) pb.textContent = gamePaused ? '▶' : '⏸';
+  }
+  if ($('pauseBtn')) $('pauseBtn').addEventListener('click', () => setGamePaused(!gamePaused));
+  if ($('resumeBtn')) $('resumeBtn').addEventListener('click', () => setGamePaused(false));
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setGamePaused(!gamePaused);
+  });
 </script>
 </body>
 </html>

@@ -29,6 +29,7 @@
       <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
       <span class="bb-pill grow">🔴 <span data-i18n="redWord">Red</span> vs ⚫ <span data-i18n="blackWord">Black (CPU)</span></span>
       <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+      <button class="bb-pill" id="pauseBtn">⏸</button>
       <button class="bb-pill" id="langBtn" data-i18n="langBtn">አማርኛ</button>
     </div>
 
@@ -50,6 +51,11 @@
   <a class="btn ghost" href="index.html" style="max-width:280px;text-decoration:none;text-align:center;" data-i18n="backHome"></a>
 </div>
 
+<div class="game-pause-overlay" id="pauseOverlay" hidden>
+  <div data-i18n="bbPaused">⏸ Paused</div>
+  <button class="bb-pill" id="resumeBtn" data-i18n="bbResume">▶ Resume</button>
+  <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
+</div>
 <script src="app.js"></script>
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
@@ -103,7 +109,8 @@
     if (over) return;
     aiBusy = true;
     render();
-    setTimeout(() => {
+    setTimeout(function tryAi() {
+      if (gamePaused) { setTimeout(tryAi, 300); return; }
       const m = Checkers.aiBestMove(board, 'black', mustPiece, 6);
       aiBusy = false;
       if (!m) { finish('red'); return; }
@@ -166,6 +173,21 @@
   window.onLangChange = () => render();
   loadBal();
   newGame();
+
+  /* pause button (v48) */
+  let gamePaused = false;
+  function setGamePaused(p) {
+    gamePaused = !!p;
+    const ov = $('pauseOverlay'); if (ov) ov.hidden = !gamePaused;
+    const pb = $('pauseBtn'); if (pb) pb.textContent = gamePaused ? '▶' : '⏸';
+  }
+  if ($('pauseBtn')) $('pauseBtn').addEventListener('click', () => setGamePaused(!gamePaused));
+  if ($('resumeBtn')) $('resumeBtn').addEventListener('click', () => setGamePaused(false));
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setGamePaused(!gamePaused);
+  });
 </script>
 </body>
 </html>

@@ -324,3 +324,14 @@ body.home .qr { width:190px; height:190px; }
 .avi-plane { position:absolute; font-size:42px; top:58%; transform:translateY(-50%); }
 .avi-mult { font-size:56px; font-weight:900; text-align:center; margin:6px 0; }
 .avi-crashed { color:#e74c3c; }
+
+/* v47 — Keno/Aviator arena (bb-stage) pages: form controls + hints inside the stage */
+.bb-stage label { display:flex; flex-direction:column; gap:6px; font-size:13px; font-weight:700; }
+.bb-stage select, .bb-stage input[type="number"], .bb-stage input[type="text"] { background:var(--input-bg); color:var(--text); border:1px solid var(--panel-border); border-radius:10px; padding:10px 12px; font-family:inherit; font-size:15px; width:100%; }
+.bb-stage .hint { color:#dbe7f5; }
+.bb-stage .msg { color:#fff; }
+.knum { font-family:inherit; }
+
+/* v48 — pause overlay for all game screens */
+.game-pause-overlay { position:fixed; inset:0; z-index:9999; background:rgba(4,10,22,.78); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; color:#fff; font-size:24px; font-weight:900; text-align:center; padding:20px; }
+.game-pause-overlay .bb-pill { font-size:16px; padding:12px 22px; }

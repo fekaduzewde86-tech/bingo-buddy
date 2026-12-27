@@ -1,40 +1,78 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8">
+<html lang="en">
+<head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ሰባ ደረጃ ጌም ዞን — Aviator</title>
-<link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>✈️ Aviator — ሰባ ደረጃ ጌም ዞን</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#141e30">
-</head><body data-theme="midnight"><div class="app">
-  <div class="topbar"><a class="icon-btn" href="index.html" style="text-decoration:none;">🏠</a>
-    <div class="controls"><select id="themeSel" class="mini-select"><option value="midnight" data-i18n="thMidnight"></option><option value="gold" data-i18n="thGold"></option><option value="ethiopia" data-i18n="thEthiopia"></option></select>
-    <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button></div></div>
-  <div class="panel-box" id="accountBar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;"><span class="hint">👤</span></div>
-
-  <div class="panel-box">
-    <h2>✈️ <span data-i18n="aviatorGame">Aviator</span></h2>
-    <div class="avi-sky"><div class="avi-plane" id="plane" style="left:2%;">✈️</div></div>
-    <div class="avi-mult" id="multBig">1.00x</div>
-    <p class="hint" id="statusText" style="text-align:center;">…</p>
-    <button class="btn" id="startBtn" hidden>✈️ Take Off (Host)</button>
-    <button class="btn" id="cashBtn" data-i18n="cashOutBtn" disabled>💸 Cash Out</button>
-    <button class="btn ghost" id="walletPayBtn" data-i18n="payWithBalance" hidden></button>
-    <div id="payPanel" hidden>
-      <p class="hint" id="paySend"></p>
-      <p id="payNums" style="font-weight:800;"></p>
-      <label>Reference<input id="payRef" type="text"></label>
-      <input type="file" id="payImgFile" accept="image/*" hidden>
-      <p class="hint" id="ocrMsg"></p>
-      <button class="btn" id="payBtn" data-i18n="payConfirm"></button>
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="topbar">
+    <a class="backlink" href="index.html" data-i18n="backHome"></a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
     </div>
-    <p class="hint" id="msg"></p>
+  </div>
+
+  <div class="panel-box center" id="waitPanel">
+    <h2 id="roomTitle">✈️ Aviator</h2>
+    <p id="cdText" style="font-weight:900;font-size:18px;margin:8px 0;"></p>
+    <div id="payPanel" hidden style="display:flex;flex-direction:column;gap:10px;margin:10px 0;">
+      <p class="hint" id="paySend" style="font-weight:800;color:var(--text);"></p>
+      <p class="bigcode" id="payNums" style="font-size:20px;letter-spacing:1px;"></p>
+      <input id="payRef" type="text" placeholder="Transaction code (Telebirr/CBE receipt)" style="text-transform:uppercase;">
+      <input id="payImgFile" type="file" accept="image/*">
+      <p class="hint" id="ocrMsg"></p>
+      <button class="btn" id="payBtn" data-i18n="payConfirm">I Have Paid ✓</button>
+      <button class="btn ghost" id="walletPayBtn" data-i18n="payWithBalance" hidden></button>
+    </div>
+    <p class="hint" id="lobbyHint" data-i18n="lobbyHint"></p>
+  </div>
+
+  <div id="gamePanel">
+    <div class="bb-stage">
+      <div class="bb-appbar">
+        <a class="bb-iconbtn" href="index.html">🏠</a>
+        <div class="bb-title" data-i18n="aviatorGame">✈️ Aviator</div>
+        <span class="bb-iconbtn" style="visibility:hidden;">⚙️</span>
+      </div>
+      <div class="bb-row">
+        <a class="bb-pill" href="aviator-join.html" data-i18n="bbMenu">← Menu</a>
+        <span class="bb-pill grow" id="pGroupPill">✈️ Aviator</span>
+        <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+      <button class="bb-pill" id="pauseBtn">⏸</button>
+      </div>
+      <div class="avi-sky" style="margin-top:10px;"><div class="avi-plane" id="plane" style="left:2%;">✈️</div></div>
+      <div class="avi-mult" id="multBig">1.00x</div>
+      <div id="statusText" style="text-align:center;font-weight:900;font-size:19px;margin:8px 0 2px;min-height:1.4em;"></div>
+      <button class="btn" id="startBtn" data-i18n="takeOffWord" hidden>✈️ Take Off</button>
+      <button class="btn" id="cashBtn" data-i18n="cashOutBtn" disabled>💸 Cash Out</button>
+      <p class="msg" id="msg" style="text-align:center;"></p>
+    </div>
   </div>
 
   <div class="panel-box">
-    <h3>👥 Players</h3>
+    <h3 data-i18n="players">Players</h3>
     <ul class="plist" id="playerList"><li>…</li></ul>
   </div>
   <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+<div class="game-pause-overlay" id="pauseOverlay" hidden>
+  <div data-i18n="bbPaused">⏸ Paused</div>
+  <button class="bb-pill" id="resumeBtn" data-i18n="bbResume">▶ Resume</button>
+  <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
 </div>
 <script src="app.js"></script><script src="i18n.js"></script><script src="theme.js"></script><script src="aviator-game.js"></script><script src="wallet-ui.js"></script>
 <script>
@@ -53,6 +91,7 @@
     btn.textContent = can ? (t('cashOutBtn') + ' (' + Math.floor(room.entryFee * m) + ' ETB)') : t('cashOutBtn');
   }
   function displayLoop() {
+    if (gamePaused) { requestAnimationFrame(displayLoop); return; }
     const av = room && room.aviator;
     if (av && av.startAt) {
       if (room.status === 'playing') {
@@ -90,6 +129,9 @@
     room = r;
     const you = r.you || {};
     const av = r.aviator || {};
+    $('roomTitle').textContent = (r.name || code) + ' · ' + t('aviatorGame');
+    $('cdText').textContent = r.status === 'lobby' ? ('⏳ ' + (r.players ? r.players.length : 0)) : '';
+    if ($('pGroupPill')) $('pGroupPill').textContent = t('aviatorGame') + ' · ' + r.entryFee + ' ETB';
     if (r.status === 'lobby') {
       $('multBig').textContent = '1.00x'; $('multBig').className = 'avi-mult';
       $('plane').textContent = '✈️'; $('plane').style.left = '2%'; $('plane').style.top = '58%';
@@ -129,5 +171,32 @@
   window.onLangChange = () => { if (room) render(room); };
   if (typeof bbWalletPay === 'function') bbWalletPay('walletPayBtn', () => ({ code, playerId: pid }), () => poll());
   if (typeof bbBindReceipt === 'function') bbBindReceipt('payImgFile', { refEl: 'payRef', msgEl: 'ocrMsg', imgKey: '__payImg', ocrKey: '__payOcr' });
+  async function loadBal() {
+    try {
+      const fmt = n => (n || 0).toLocaleString('en-US');
+      const u = (typeof bbUser === 'function') ? bbUser() : null;
+      if (u && u.balance != null) $('balPill').textContent = '💰 ' + fmt(u.balance) + ' ETB';
+      if (typeof bbToken === 'function' && bbToken() && typeof bbMe === 'function') {
+        const me = await bbMe();
+        if (me && me.user) $('balPill').textContent = '💰 ' + fmt(me.user.balance) + ' ETB';
+      }
+    } catch (e) {}
+  }
+  loadBal();
+
+  /* pause button (v48) */
+  let gamePaused = false;
+  function setGamePaused(p) {
+    gamePaused = !!p;
+    const ov = $('pauseOverlay'); if (ov) ov.hidden = !gamePaused;
+    const pb = $('pauseBtn'); if (pb) pb.textContent = gamePaused ? '▶' : '⏸';
+  }
+  if ($('pauseBtn')) $('pauseBtn').addEventListener('click', () => setGamePaused(!gamePaused));
+  if ($('resumeBtn')) $('resumeBtn').addEventListener('click', () => setGamePaused(false));
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setGamePaused(!gamePaused);
+  });
 </script>
 </body></html>

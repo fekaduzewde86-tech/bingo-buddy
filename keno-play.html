@@ -1,57 +1,90 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8">
+<html lang="en">
+<head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ሰባ ደረጃ ጌም ዞን — Keno</title>
-<link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>🎱 Keno — ሰባ ደረጃ ጌም ዞን</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#141e30">
-</head><body data-theme="midnight"><div class="app">
-  <div class="topbar"><a class="icon-btn" href="index.html" style="text-decoration:none;">🏠</a>
-    <div class="controls"><select id="themeSel" class="mini-select"><option value="midnight" data-i18n="thMidnight"></option><option value="gold" data-i18n="thGold"></option><option value="ethiopia" data-i18n="thEthiopia"></option></select>
-    <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button></div></div>
-  <div class="panel-box" id="accountBar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;"><span class="hint">👤</span></div>
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="topbar">
+    <a class="backlink" href="index.html" data-i18n="backHome"></a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+  </div>
 
-  <div class="panel-box">
-    <h2>🎱 <span id="gameTitle">Keno</span></h2>
-    <p class="hint" id="statusText">…</p>
-    <button class="btn" id="startBtn" hidden>🎲 Draw Now (Host)</button>
-    <button class="btn ghost" id="walletPayBtn" data-i18n="payWithBalance" hidden></button>
-    <div id="payPanel" hidden>
-      <p class="hint" id="paySend"></p>
-      <p id="payNums" style="font-weight:800;"></p>
-      <label>Reference<input id="payRef" type="text"></label>
-      <input type="file" id="payImgFile" accept="image/*" hidden>
+  <div class="panel-box center" id="waitPanel">
+    <h2 id="roomTitle">🎱 Keno</h2>
+    <p id="cdText" style="font-weight:900;font-size:18px;margin:8px 0;"></p>
+    <div id="payPanel" hidden style="display:flex;flex-direction:column;gap:10px;margin:10px 0;">
+      <p class="hint" id="paySend" style="font-weight:800;color:var(--text);"></p>
+      <p class="bigcode" id="payNums" style="font-size:20px;letter-spacing:1px;"></p>
+      <input id="payRef" type="text" placeholder="Transaction code (Telebirr/CBE receipt)" style="text-transform:uppercase;">
+      <input id="payImgFile" type="file" accept="image/*">
       <p class="hint" id="ocrMsg"></p>
-      <button class="btn" id="payBtn" data-i18n="payConfirm"></button>
+      <button class="btn" id="payBtn" data-i18n="payConfirm">I Have Paid ✓</button>
+      <button class="btn ghost" id="walletPayBtn" data-i18n="payWithBalance" hidden></button>
     </div>
-    <p class="hint" id="msg"></p>
+    <p class="hint" id="lobbyHint" data-i18n="lobbyHint"></p>
+    <p class="msg" id="msg"></p>
   </div>
 
-  <div class="panel-box" id="picksPanel">
-    <h3>🔢 <span data-i18n="yourPicksWord">Your numbers</span> · <span id="pickCount">0/5</span></h3>
-    <div class="keno-board b40" id="kenoBoard"></div>
-    <div class="mode-row">
-      <button class="btn" id="submitPicksBtn" data-i18n="submitPicksBtn">✅ Submit numbers</button>
-      <button class="btn off" id="clearPicksBtn" data-i18n="clearPicksBtn">Clear</button>
+  <div id="gamePanel">
+    <div class="bb-stage">
+      <div class="bb-appbar">
+        <a class="bb-iconbtn" href="index.html">🏠</a>
+        <div class="bb-title" id="gameTitle">🎱 Keno</div>
+        <span class="bb-iconbtn" style="visibility:hidden;">⚙️</span>
+      </div>
+      <div class="bb-row">
+        <a class="bb-pill" href="keno-join.html" data-i18n="bbMenu">← Menu</a>
+        <span class="bb-pill grow" id="pGroupPill">🎱 Keno</span>
+        <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+      <button class="bb-pill" id="pauseBtn">⏸</button>
+      </div>
+      <div id="statusText" style="text-align:center;font-weight:900;font-size:19px;margin:8px 0 2px;min-height:1.4em;"></div>
+      <button class="btn" id="startBtn" data-i18n="drawNowWord" hidden>🎲 Draw Now (Host)</button>
+      <h3 style="margin-top:10px;">🔢 <span data-i18n="yourPicksWord">Your numbers</span> · <span id="pickCount">0/5</span></h3>
+      <div class="keno-board b40" id="kenoBoard"></div>
+      <div class="mode-row">
+        <button class="btn" id="submitPicksBtn" data-i18n="submitPicksBtn">✅ Submit numbers</button>
+        <button class="btn off" id="clearPicksBtn" data-i18n="clearPicksBtn">Clear</button>
+      </div>
+      <p class="hint" id="picksMsg" style="text-align:center;min-height:1.3em;"></p>
+      <div id="drawnPanel" hidden style="text-align:center;margin-top:10px;">
+        <h3>🎲 <span data-i18n="kenoDrawBtn">Draw</span></h3>
+        <div id="drawnBalls"></div>
+      </div>
+      <div id="resultsPanel" hidden style="margin-top:10px;">
+        <h3>🏆 <span data-i18n="matchesWord">Matches</span></h3>
+        <ul class="plist" id="resultsList"></ul>
+      </div>
     </div>
-    <p class="hint" id="picksMsg"></p>
-  </div>
-
-  <div class="panel-box" id="drawnPanel" hidden>
-    <h3>🎲 <span data-i18n="kenoDrawBtn">Draw</span></h3>
-    <div id="drawnBalls"></div>
-  </div>
-
-  <div class="panel-box" id="resultsPanel" hidden>
-    <h3>🏆 <span data-i18n="matchesWord">Matches</span></h3>
-    <ul class="plist" id="resultsList"></ul>
   </div>
 
   <div class="panel-box">
-    <h3>👥 Players</h3>
+    <h3 data-i18n="players">Players</h3>
     <ul class="plist" id="playerList"><li>…</li></ul>
   </div>
   <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+<div class="game-pause-overlay" id="pauseOverlay" hidden>
+  <div data-i18n="bbPaused">⏸ Paused</div>
+  <button class="bb-pill" id="resumeBtn" data-i18n="bbResume">▶ Resume</button>
+  <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
 </div>
 <script src="app.js"></script><script src="i18n.js"></script><script src="theme.js"></script><script src="keno-game.js"></script><script src="wallet-ui.js"></script>
 <script>
@@ -97,17 +130,25 @@
     if (r && r.ok) { $('msg').textContent = t('pendingVerify'); poll(); } else $('msg').textContent = (r && r.error) || t('errGeneric');
   });
 
+  let revealIdx = 0, revealDrawn = null;
+  function startRevealTimer() { if (revealInt || !revealDrawn) return; revealInt = setInterval(revealStep, 500); }
+  function finishReveal() {
+    if (revealInt) { clearInterval(revealInt); revealInt = null; }
+    const drawn = revealDrawn; revealDrawn = null;
+    markHits(drawn);
+  }
+  function revealStep() {
+    if (!revealDrawn || revealIdx >= revealDrawn.length) { finishReveal(); return; }
+    const s = document.createElement('span'); s.className = 'keno-ball'; s.textContent = revealDrawn[revealIdx++];
+    $('drawnBalls').appendChild(s);
+    if (revealIdx >= revealDrawn.length) finishReveal();
+  }
   function startReveal(drawn) {
     if (revealed || !drawn || !drawn.length) return;
     revealed = true;
+    revealDrawn = drawn; revealIdx = 0;
     $('drawnPanel').hidden = false; $('drawnBalls').innerHTML = '';
-    let i = 0;
-    revealInt = setInterval(() => {
-      if (i >= drawn.length) { clearInterval(revealInt); markHits(drawn); return; }
-      const s = document.createElement('span'); s.className = 'keno-ball'; s.textContent = drawn[i++];
-      $('drawnBalls').appendChild(s);
-      if (i >= drawn.length) { clearInterval(revealInt); markHits(drawn); }
-    }, 500);
+    startRevealTimer();
   }
   function markHits(drawn) {
     const set = new Set(drawn);
@@ -127,6 +168,9 @@
     if (r.keno && r.keno.type) { if (boardType !== r.keno.type) { boardType = r.keno.type; myPicks = new Set(you.picks || []); buildBoard(); } }
     if (you.picks && myPicks.size === 0) { myPicks = new Set(you.picks); buildBoard(); }
     $('statusText').textContent = r.status === 'playing' ? '🎲 …' : r.status === 'finished' ? t('gameOverWord') : ('⏳ ' + (r.players ? r.players.length : 0));
+    $('roomTitle').textContent = (r.name || code) + ' · ' + (boardType === 'keno80' ? t('keno80Game') : t('keno40Game'));
+    $('cdText').textContent = r.status === 'lobby' ? ('⏳ ' + (r.players ? r.players.length : 0)) : '';
+    if ($('pGroupPill')) $('pGroupPill').textContent = (boardType === 'keno80' ? t('keno80Game') : t('keno40Game')) + ' · ' + spec().pick + ' ' + t('numbersWord');
     $('startBtn').hidden = !(hostKey && r.status === 'lobby');
     // payment panel (simplified; wallet-pay button wired once below)
     const panel = $('payPanel');
@@ -156,5 +200,33 @@
   window.onLangChange = () => { if (room) render(room); };
   if (typeof bbWalletPay === 'function') bbWalletPay('walletPayBtn', () => ({ code, playerId: pid }), () => poll());
   if (typeof bbBindReceipt === 'function') bbBindReceipt('payImgFile', { refEl: 'payRef', msgEl: 'ocrMsg', imgKey: '__payImg', ocrKey: '__payOcr' });
+  async function loadBal() {
+    try {
+      const fmt = n => (n || 0).toLocaleString('en-US');
+      const u = (typeof bbUser === 'function') ? bbUser() : null;
+      if (u && u.balance != null) $('balPill').textContent = '💰 ' + fmt(u.balance) + ' ETB';
+      if (typeof bbToken === 'function' && bbToken() && typeof bbMe === 'function') {
+        const me = await bbMe();
+        if (me && me.user) $('balPill').textContent = '💰 ' + fmt(me.user.balance) + ' ETB';
+      }
+    } catch (e) {}
+  }
+  loadBal();
+
+  /* pause button (v48) */
+  let gamePaused = false;
+  function setGamePaused(p) {
+    gamePaused = !!p;
+    const ov = $('pauseOverlay'); if (ov) ov.hidden = !gamePaused;
+    const pb = $('pauseBtn'); if (pb) pb.textContent = gamePaused ? '▶' : '⏸';
+    if (gamePaused) { if (revealInt) { clearInterval(revealInt); revealInt = null; } } else { startRevealTimer(); }
+  }
+  if ($('pauseBtn')) $('pauseBtn').addEventListener('click', () => setGamePaused(!gamePaused));
+  if ($('resumeBtn')) $('resumeBtn').addEventListener('click', () => setGamePaused(false));
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setGamePaused(!gamePaused);
+  });
 </script>
 </body></html>

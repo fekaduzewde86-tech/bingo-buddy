@@ -53,6 +53,7 @@
       <a class="bb-pill" href="pool-join.html" data-i18n="bbMenu">← Menu</a>
       <span class="bb-pill grow" id="pGroupPill">🎱</span>
       <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+      <button class="bb-pill" id="pauseBtn">⏸</button>
     </div>
     <div id="poolTurn" style="text-align:center;font-weight:900;font-size:19px;margin:8px 0 2px;min-height:1.4em;"></div>
     <div id="poolCounts" style="text-align:center;font-weight:800;font-size:15px;margin-bottom:6px;"></div>
@@ -82,6 +83,11 @@
   <p class="fineprint" data-i18n="fineprint"></p>
 </div>
 
+<div class="game-pause-overlay" id="pauseOverlay" hidden>
+  <div data-i18n="bbPaused">⏸ Paused</div>
+  <button class="bb-pill" id="resumeBtn" data-i18n="bbResume">▶ Resume</button>
+  <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
+</div>
 <script src="app.js"></script>
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
@@ -213,8 +219,10 @@
   function animateFrames(frames, ids, done) {
     if (!frames || !frames.length) { done && done(); return; }
     animating = true;
-    const start = performance.now();
+    let start = performance.now(), animPauseStart = 0;
     function step(now) {
+      if (gamePaused) { if (!animPauseStart) animPauseStart = now; requestAnimationFrame(step); return; }
+      if (animPauseStart) { start += now - animPauseStart; animPauseStart = 0; }
       const idx = Math.floor((now - start) / 33);
       if (idx >= frames.length) { animating = false; done && done(); return; }
       const balls = frames[idx].map((pos, i) => ({ id: ids[i], x: pos[0], y: pos[1], pocketed: false }));
@@ -421,6 +429,21 @@
   loadBal();
   poll();
   pollInt = setInterval(poll, 1500);
+
+  /* pause button (v48) */
+  let gamePaused = false;
+  function setGamePaused(p) {
+    gamePaused = !!p;
+    const ov = $('pauseOverlay'); if (ov) ov.hidden = !gamePaused;
+    const pb = $('pauseBtn'); if (pb) pb.textContent = gamePaused ? '▶' : '⏸';
+  }
+  if ($('pauseBtn')) $('pauseBtn').addEventListener('click', () => setGamePaused(!gamePaused));
+  if ($('resumeBtn')) $('resumeBtn').addEventListener('click', () => setGamePaused(false));
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setGamePaused(!gamePaused);
+  });
 </script>
 </body>
 </html>
