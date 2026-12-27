@@ -66,7 +66,7 @@
   initI18n(); initTheme();
   const $ = id => document.getElementById(id);
   const q = new URLSearchParams(location.search);
-  let balls = null, turn = 'me', aimAngle = 0, aimDrag = null, aimPullPx = 0, animating = false, over = false;
+  let balls = null, turn = 'me', aimAngle = 0, aimDrag = null, aimPullPx = 0, stickStrikeAt = 0, stickGap0 = 0, animating = false, over = false;
   const GOAL = 5;
   let points = { me: 0, cpu: 0 };
 
@@ -117,7 +117,8 @@ function drawBall(id, x, y) {
     const cx = SX(cue.x), cy = SY(cue.y);
     let ax = SX(cue.x + dx) - cx, ay = SY(cue.y + dy) - cy;
     const al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
-    const gap = RB * 0.9 + Math.sin(Date.now() / 180) * RB * 0.3 + (aimPullPx || 0);
+    let gap = RB * 0.9 + Math.sin(Date.now() / 180) * RB * 0.3 + (aimPullPx || 0);
+    if (stickStrikeAt) { const sp = Math.min(1, (performance.now() - stickStrikeAt) / 160); gap = stickGap0 * (1 - sp) * (1 - sp); }
     const tx = cx - ax * (RB + gap), ty = cy - ay * (RB + gap);
     const bx = tx - ax * 300, by = ty - ay * 300;
     const px = -ay, py = ax;
@@ -133,6 +134,16 @@ function drawBall(id, x, y) {
     CX.lineTo(fx - px * 3.6, fy - py * 3.6); CX.lineTo(tx - px * 3, ty - py * 3); CX.closePath();
     CX.fillStyle = '#f8fafc'; CX.fill();
     CX.restore();
+  }
+  function strikeStick(ballsArr, done) {
+    stickGap0 = RB * 1.2 + (aimPullPx || 0);
+    stickStrikeAt = performance.now();
+    const step = (now) => {
+      draw(ballsArr, true);
+      if (now - stickStrikeAt < 160) requestAnimationFrame(step);
+      else { stickStrikeAt = 0; aimPullPx = 0; if (done) done(); }
+    };
+    requestAnimationFrame(step);
   }
   function draw(bl, showAim) {
     CX.fillStyle = '#5b3a1a'; CX.fillRect(0, 0, 800, 400);
@@ -211,8 +222,9 @@ function ballName(id) { return id === 0 ? t('whiteBallWord') : id === 1 ? t('yel
     doShot('cpu', s.angle, s.power);
   }
   function playerShoot() {
-    if (over || turn !== 'me' || animating) return;
-    doShot('me', aimAngle, (+$('powerRange').value) / 100);
+    if (over || turn !== 'me' || animating || stickStrikeAt) return;
+    const pw = (+$('powerRange').value) / 100;
+    strikeStick(balls, () => doShot('me', aimAngle, pw));
   }
   $('shootBtn').addEventListener('click', playerShoot);
 
@@ -230,7 +242,7 @@ function ballName(id) { return id === 0 ? t('whiteBallWord') : id === 1 ? t('yel
       const mdx = p.x - aimDrag.x, mdy = p.y - aimDrag.y;
       aimAngle += (-Math.sin(aimAngle) * mdx + Math.cos(aimAngle) * mdy) * 0.012;
       aimDrag.x = p.x; aimDrag.y = p.y;
-      const pullU = -((p.x - (aimDrag.sx ?? p.x)) * Math.cos(aimAngle) + (p.y - (aimDrag.sy ?? p.y)) * Math.sin(aimAngle)); aimPullPx = Math.max(0, Math.min(10, pullU)) * 7;
+      const pullU = -((p.x - (aimDrag.sx ?? p.x)) * Math.cos(aimAngle) + (p.y - (aimDrag.sy ?? p.y)) * Math.sin(aimAngle)); aimPullPx = Math.max(0, Math.min(18, pullU)) * 7;
     }
     draw(balls, true);
   });

@@ -94,7 +94,7 @@
   const q = new URLSearchParams(location.search);
   const code = (q.get('code') || '').toUpperCase();
   const pid = q.get('pid') || '';
-  let room = null, pollInt = null, aimAngle = 0, aimDrag = null, aimPullPx = 0, animating = false, busy = false, seenSeq = 0, viewBalls = null, viewIds = [];
+  let room = null, pollInt = null, aimAngle = 0, aimDrag = null, aimPullPx = 0, stickStrikeAt = 0, stickGap0 = 0, animating = false, busy = false, seenSeq = 0, viewBalls = null, viewIds = [];
 
   function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
   async function post(path, body) {
@@ -156,7 +156,8 @@
     const cx = SX(cue.x), cy = SY(cue.y);
     let ax = SX(cue.x + dx) - cx, ay = SY(cue.y + dy) - cy;
     const al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
-    const gap = RB * 0.9 + Math.sin(Date.now() / 180) * RB * 0.3 + (aimPullPx || 0);
+    let gap = RB * 0.9 + Math.sin(Date.now() / 180) * RB * 0.3 + (aimPullPx || 0);
+    if (stickStrikeAt) { const sp = Math.min(1, (performance.now() - stickStrikeAt) / 160); gap = stickGap0 * (1 - sp) * (1 - sp); }
     const tx = cx - ax * (RB + gap), ty = cy - ay * (RB + gap);
     const bx = tx - ax * 300, by = ty - ay * 300;
     const px = -ay, py = ax;
@@ -172,6 +173,16 @@
     CX.lineTo(fx - px * 3.6, fy - py * 3.6); CX.lineTo(tx - px * 3, ty - py * 3); CX.closePath();
     CX.fillStyle = '#f8fafc'; CX.fill();
     CX.restore();
+  }
+  function strikeStick(ballsArr, done) {
+    stickGap0 = RB * 1.2 + (aimPullPx || 0);
+    stickStrikeAt = performance.now();
+    const step = (now) => {
+      draw(ballsArr, true);
+      if (now - stickStrikeAt < 160) requestAnimationFrame(step);
+      else { stickStrikeAt = 0; aimPullPx = 0; if (done) done(); }
+    };
+    requestAnimationFrame(step);
   }
   function draw(balls, showAim) {
     CX.fillStyle = '#5b3a1a'; CX.fillRect(0, 0, 800, 400);
@@ -231,7 +242,7 @@
       const mdx = p.x - aimDrag.x, mdy = p.y - aimDrag.y;
       aimAngle += (-Math.sin(aimAngle) * mdx + Math.cos(aimAngle) * mdy) * 0.012;
       aimDrag.x = p.x; aimDrag.y = p.y;
-      const pullU = -((p.x - (aimDrag.sx ?? p.x)) * Math.cos(aimAngle) + (p.y - (aimDrag.sy ?? p.y)) * Math.sin(aimAngle)); aimPullPx = Math.max(0, Math.min(10, pullU)) * 7;
+      const pullU = -((p.x - (aimDrag.sx ?? p.x)) * Math.cos(aimAngle) + (p.y - (aimDrag.sy ?? p.y)) * Math.sin(aimAngle)); aimPullPx = Math.max(0, Math.min(18, pullU)) * 7;
     }
     draw(viewBalls, true);
   });
@@ -267,6 +278,7 @@
     if (!aimingNow()) return;
     busy = true; $('shootBtn').disabled = true;
     const power = (+$('powerRange').value) / 100;
+    await new Promise(res2 => strikeStick(viewBalls, res2));
     const res = await post('/api/pool-shot', { code, playerId: pid, angle: aimAngle, power });
     if (!res || !res.ok) { busy = false; $('shootBtn').disabled = false; $('poolMsg').textContent = t('errGeneric'); return; }
     seenSeq = res.result.seq;
