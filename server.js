@@ -37,6 +37,17 @@ const DATA_FILE = process.env.WALLET_DATA_FILE || path.join(__dirname, 'wallet-d
 const STORE_URL_RAW = process.env.WALLET_STORE_URL || '';
 const STORE_URL = (STORE_URL_RAW && typeof fetch === 'function') ? STORE_URL_RAW : '';
 const STORE_KEY = process.env.WALLET_STORE_KEY || '';
+// v55 GitHub Gist wallet storage: set WALLET_GIST_ID + WALLET_GIST_TOKEN (classic PAT, gist scope only)
+const GIST_ID = process.env.WALLET_GIST_ID || '';
+const GIST_TOKEN = process.env.WALLET_GIST_TOKEN || '';
+const GIST_API = process.env.WALLET_GIST_API || 'https://api.github.com';
+const USE_GIST = !!(GIST_ID && GIST_TOKEN && typeof fetch === 'function');
+let gistFileName = 'wallet.json';
+function gistHeaders(withBody) {
+  const h = { 'Authorization': 'Bearer ' + GIST_TOKEN, 'Accept': 'application/vnd.github+json', 'User-Agent': 'seba-dereja-game-zone' };
+  if (withBody) h['Content-Type'] = 'application/json';
+  return h;
+}
 if (STORE_URL_RAW && !STORE_URL) console.log('WALLET_STORE_URL set but fetch unavailable - using local file');
 let usersByPhone = new Map(); let deposits = [];
 const usedRefs = new Set();
@@ -53,16 +64,24 @@ async function flushRemoteSave() {
   if (remoteSaving || !remoteDirty) return;
   remoteSaving = true; remoteDirty = false;
   try {
-    const headers = { 'Content-Type': 'application/json' };
-    if (STORE_KEY) { headers['X-Access-Key'] = STORE_KEY; headers['Authorization'] = 'Bearer ' + STORE_KEY; }
-    const r = await fetch(STORE_URL, { method: 'PUT', headers, body: JSON.stringify(walletSnapshot()) });
-    if (!r.ok) { remoteDirty = true; console.log('wallet store PUT failed:', r.status); }
+    let r;
+    if (USE_GIST) {
+      const body = { files: {} };
+      body.files[gistFileName] = { content: JSON.stringify(walletSnapshot()) };
+      r = await fetch(GIST_API + '/gists/' + GIST_ID, { method: 'PATCH', headers: gistHeaders(true), body: JSON.stringify(body) });
+      if (!r.ok) { remoteDirty = true; console.log('gist PATCH failed:', r.status); }
+    } else {
+      const headers = { 'Content-Type': 'application/json' };
+      if (STORE_KEY) { headers['X-Access-Key'] = STORE_KEY; headers['Authorization'] = 'Bearer ' + STORE_KEY; }
+      r = await fetch(STORE_URL, { method: 'PUT', headers, body: JSON.stringify(walletSnapshot()) });
+      if (!r.ok) { remoteDirty = true; console.log('wallet store PUT failed:', r.status); }
+    }
   } catch (e) { remoteDirty = true; console.log('wallet store PUT error:', e.message); }
   remoteSaving = false;
   if (remoteDirty) scheduleRemoteSave();
 }
 function scheduleRemoteSave() {
-  if (!STORE_URL) return;
+  if (!STORE_URL && !USE_GIST) return;
   remoteDirty = true;
   if (remoteSaving) return;
   clearTimeout(remoteSaveTimer);
@@ -74,6 +93,29 @@ function saveData() {
 }
 function loadData() { try { applyWalletData(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'))); } catch (e) {} }
 async function loadRemoteData() {
+  if (USE_GIST) {
+    try {
+      const r = await fetch(GIST_API + '/gists/' + GIST_ID, { headers: gistHeaders(false) });
+      if (!r.ok) { console.log('gist GET failed:', r.status, '- falling back to local file'); return; }
+      const j = await r.json().catch(() => null);
+      const files = (j && j.files) || {};
+      const names = Object.keys(files);
+      if (!names.length) { console.log('gist empty - saving initial snapshot'); scheduleRemoteSave(); return; }
+      gistFileName = names[0];
+      const f = files[gistFileName];
+      let content = f.content || '';
+      if (f.truncated && f.raw_url) { const rr = await fetch(f.raw_url, { headers: gistHeaders(false) }); if (rr.ok) content = await rr.text(); }
+      const rec = JSON.parse(content || '{}');
+      if (rec && (Array.isArray(rec.users) || Array.isArray(rec.deposits))) {
+        applyWalletData(rec);
+        console.log('wallet loaded from GitHub gist, users:', usersByPhone.size, 'deposits:', deposits.length);
+      } else {
+        console.log('gist wallet file empty/new - saving initial snapshot');
+        scheduleRemoteSave();
+      }
+    } catch (e) { console.log('gist GET error:', e.message, '- falling back to local file'); }
+    return;
+  }
   try {
     const headers = {};
     if (STORE_KEY) { headers['X-Access-Key'] = STORE_KEY; headers['Authorization'] = 'Bearer ' + STORE_KEY; }
@@ -627,7 +669,7 @@ async function apiGet(u, res) {
     return send(res, 200, { deposits: list });
   }
   if (u.pathname === '/api/healthz') {
-    return send(res, 200, { ok: true, version: 'v54', store: STORE_URL ? 'remote' : 'file', dataFile: STORE_URL ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length });
+    return send(res, 200, { ok: true, version: 'v55', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length });
   }
   if (u.pathname === '/api/lobby') {
     const list = [...rooms.values()]
@@ -1176,9 +1218,9 @@ setInterval(() => {
 }, 60000);
 
 function startServer() {
-  server.listen(PORT, '0.0.0.0', () => console.log('ሰባ ደረጃ ጌም ዞን running on http://0.0.0.0:' + PORT + (STORE_URL ? ' [external wallet store]' : '')));
+  server.listen(PORT, '0.0.0.0', () => console.log('ሰባ ደረጃ ጌም ዞን running on http://0.0.0.0:' + PORT + ((STORE_URL || USE_GIST) ? ' [external wallet store]' : '')));
 }
-if (STORE_URL) {
+if (STORE_URL || USE_GIST) {
   Promise.race([loadRemoteData(), new Promise(r => setTimeout(r, 9000))]).then(startServer, startServer);
 } else {
   startServer();
