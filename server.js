@@ -64,7 +64,7 @@ function creditDeposit(dep, via, ref) {
   const u = [...usersByPhone.values()].find(x => x.id === dep.userId);
   if (u) {
     u.balance = (u.balance || 0) + dep.amount;
-    addLedger(u, 'deposit', dep.amount, 'Deposit ' + dep.id + (via === 'sms-auto' ? ' (auto)' : ''));
+    addLedger(u, 'deposit', dep.amount, 'Deposit ' + dep.id + ((via === 'sms-auto' || via === 'ocr-auto') ? ' (auto)' : ''));
     if (isFirstDeposit && dep.amount > 0) {
       dep.bonus = dep.amount; dep.firstDeposit = true;
       u.balance += dep.amount;
@@ -648,9 +648,21 @@ async function apiPost(u, req, res) {
     const img = (typeof body.img === 'string' && body.img.indexOf('data:image') === 0 && body.img.length <= 180000) ? body.img : null;
     const ocr = String(body.ocr || '').slice(0, 3000);
     const parsed = ocr ? parsePaymentText(ocr) : { amount: null, ref: null };
-    const dep = { id: key().slice(0, 10), userId: user.id, amount, ref: ref || parsed.ref || null, img, ocr, mismatch: !!(parsed.amount && parsed.amount !== amount), status: 'pending', createdAt: Date.now() };
+    const sms = String(body.sms || '').slice(0, 3000);
+    const smsParsed = sms ? parsePaymentText(sms) : { amount: null, ref: null };
+    const dep = { id: key().slice(0, 10), userId: user.id, amount, ref: ref || parsed.ref || smsParsed.ref || null, img, ocr, sms: sms || null, mismatch: !!((parsed.amount && parsed.amount !== amount) || (smsParsed.amount && smsParsed.amount !== amount)), status: 'pending', createdAt: Date.now() };
     deposits.push(dep); saveData();
-    return send(res, 200, { ok: true, deposit: dep, payment: PAYMENT });
+    // v50 automatic deposit: matching payment SMS / receipt screenshot credits instantly (amount + unique transaction code must match; SMS must mention our Telebirr/CBE number; over-limit or mismatched deposits stay pending for one-tap admin confirm)
+    const AUTO_MAX = 5000;
+    if (dep.status === 'pending' && amount <= AUTO_MAX) {
+      const refFree = r => !!r && !usedRefs.has(r) && !deposits.some(d => d.id !== dep.id && d.ref === r);
+      const smsDigits = sms.replace(/[^0-9]/g, '');
+      let via = null, useRef = null;
+      if (sms && smsParsed.amount === amount && smsParsed.ref && refFree(smsParsed.ref) && (!ref || ref === smsParsed.ref) && (smsDigits.includes(PAYMENT.telebirr) || smsDigits.includes(PAYMENT.cbe))) { via = 'sms-auto'; useRef = smsParsed.ref; }
+      else if (img && parsed.amount === amount && parsed.ref && refFree(parsed.ref) && (!ref || ref === parsed.ref)) { via = 'ocr-auto'; useRef = parsed.ref; }
+      if (via) { creditDeposit(dep, via, useRef); saveData(); }
+    }
+    return send(res, 200, { ok: true, deposit: dep, auto: dep.status === 'credited', payment: PAYMENT });
   }
   if (p === '/api/deposit-verify') {
     if (body.adminKey !== ADMIN_KEY) return send(res, 403, { error: 'bad-admin' });

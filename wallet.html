@@ -35,15 +35,18 @@
 
   <div class="panel-box">
     <h3 data-i18n="depositWord"></h3>
+    <p class="hint" style="font-weight:800;" data-i18n="depositStep1Word">1️⃣ Send money — tap Copy</p>
     <p class="hint" id="payNums" style="font-weight:800;color:var(--text);font-size:16px;min-height:44px;">Telebirr: … · CBE: …</p>
-    <label><span data-i18n="amountLabel"></span><input id="amount" type="number" min="5" step="1" value="50"></label>
-    <label><span>Transaction code</span><input id="depRef" type="text" placeholder="From Telebirr/CBE receipt (e.g. FT...)" style="text-transform:uppercase;"></label>
-    <label><span>📸 Receipt screenshot</span><input id="receiptFile" type="file" accept="image/*"></label>
+    <p class="hint" style="font-weight:800;margin-top:4px;" data-i18n="depositStep2Word">2️⃣ Upload receipt screenshot or paste SMS</p>
+    <label><span data-i18n="receiptScreenshotWord">📸 Receipt screenshot</span><input id="receiptFile" type="file" accept="image/*"></label>
     <p class="msg" id="ocrMsg"></p>
     <pre id="ocrText" hidden style="white-space:pre-wrap;font-size:11px;max-height:120px;overflow:auto;"></pre>
+    <label><span data-i18n="pasteSmsWord">✉️ Paste payment SMS</span><textarea id="depSms" rows="3" style="width:100%;padding:10px;border-radius:10px;background:var(--input-bg);color:var(--text);border:1px solid var(--panel-border);font-family:inherit;" data-i18n-ph="pasteSmsPh" placeholder="Paste Telebirr/CBE SMS here..."></textarea></label>
+    <label><span data-i18n="amountLabel"></span><input id="amount" type="number" min="5" step="1" value="50"></label>
+    <label><span data-i18n="transactionCodeWord">Transaction code</span><input id="depRef" type="text" placeholder="FT..." style="text-transform:uppercase;"></label>
     <button class="btn" id="depositBtn" data-i18n="depositWord"></button>
+    <p class="hint" data-i18n="autoDepositNote">3️⃣ Tap Deposit — matching receipt/SMS payments credit automatically.</p>
     <p class="hint" data-i18n="firstDepositBonus"></p>
-    <p class="hint" data-i18n="sendFirstNote" style="margin-top:8px;"></p>
     <p class="msg" id="depMsg"></p>
   </div>
 
@@ -85,19 +88,25 @@
   load();
 
   bbBindReceipt('receiptFile', { amountEl: 'amount', refEl: 'depRef', msgEl: 'ocrMsg', textEl: 'ocrText', imgKey: '__depImg', ocrKey: '__depOcr' });
+  $('depSms').addEventListener('input', () => {
+    const parsed = bbParseReceiptText($('depSms').value);
+    if (parsed.amount) $('amount').value = parsed.amount;
+    if (parsed.ref) $('depRef').value = parsed.ref;
+  });
   $('depositBtn').addEventListener('click', async () => {
     $('depMsg').textContent = '';
     const amount = Math.floor(+$('amount').value || 0);
     if (amount < 5) { $('depMsg').textContent = t('errGeneric'); return; }
     const r = await fetch('/api/deposit-request', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token: bbToken(), amount, ref: $('depRef').value.trim(), img: window.__depImg || '', ocr: window.__depOcr || '' })
+      body: JSON.stringify({ token: bbToken(), amount, ref: $('depRef').value.trim(), img: window.__depImg || '', ocr: window.__depOcr || '', sms: $('depSms').value.trim() })
     });
     const d = await r.json();
     if (r.ok && d.ok) {
-      $('depMsg').textContent = t('depositPending');
+      $('depMsg').textContent = (d.deposit && d.deposit.status === 'credited') ? t('depositAutoCredited') : t('depositPending');
       load();
-    } else $('depMsg').textContent = t('errGeneric');
+    } else if (d && d.error === 'ref-used') $('depMsg').textContent = t('refUsedWord');
+    else $('depMsg').textContent = t('errGeneric');
   });
 </script>
 </body>
