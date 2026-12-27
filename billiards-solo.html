@@ -118,7 +118,7 @@ function drawBall(id, x, y) {
     let ax = SX(cue.x + dx) - cx, ay = SY(cue.y + dy) - cy;
     const al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
     let gap = RB * 0.9 + Math.sin(Date.now() / 180) * RB * 0.3 + (aimPullPx || 0);
-    if (stickStrikeAt) { const sp = Math.min(1, (performance.now() - stickStrikeAt) / 160); gap = stickGap0 * (1 - sp) * (1 - sp); }
+    if (stickStrikeAt) { const sp = Math.min(1, (performance.now() - stickStrikeAt) / 240); gap = stickGap0 * (1 - sp * sp); }
     const tx = cx - ax * (RB + gap), ty = cy - ay * (RB + gap);
     const bx = tx - ax * 300, by = ty - ay * 300;
     const px = -ay, py = ax;
@@ -140,7 +140,7 @@ function drawBall(id, x, y) {
     stickStrikeAt = performance.now();
     const step = (now) => {
       draw(ballsArr, true);
-      if (now - stickStrikeAt < 160) requestAnimationFrame(step);
+      if (now - stickStrikeAt < 240) requestAnimationFrame(step);
       else { stickStrikeAt = 0; aimPullPx = 0; if (done) done(); }
     };
     requestAnimationFrame(step);
@@ -247,8 +247,8 @@ function ballName(id) { return id === 0 ? t('whiteBallWord') : id === 1 ? t('yel
     draw(balls, true);
   });
   CV.addEventListener('pointerdown', e => { if (!over && turn === 'me' && !animating) { e.preventDefault(); CV.setPointerCapture(e.pointerId); const p0 = pointerTable(e); aimDrag = { x: p0.x, y: p0.y, sx: p0.x, sy: p0.y, a: aimAngle }; aimPullPx = 0; } });
-  CV.addEventListener('pointerup', () => { aimDrag = null; aimPullPx = 0; });
-  CV.addEventListener('pointercancel', () => { aimDrag = null; aimPullPx = 0; });
+  CV.addEventListener('pointerup', () => { aimDrag = null; });
+  CV.addEventListener('pointercancel', () => { aimDrag = null; });
   $('powerRange').addEventListener('input', e => { $('powerVal').textContent = e.target.value; });
   function bindFine(id, dir) {
     const el = $(id); if (!el) return; let int = null;
