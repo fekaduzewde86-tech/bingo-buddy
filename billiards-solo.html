@@ -66,7 +66,7 @@
   initI18n(); initTheme();
   const $ = id => document.getElementById(id);
   const q = new URLSearchParams(location.search);
-  let balls = null, turn = 'me', aimAngle = 0, aimDrag = null, animating = false, over = false;
+  let balls = null, turn = 'me', aimAngle = 0, aimDrag = null, aimPullPx = 0, animating = false, over = false;
   const GOAL = 5;
   let points = { me: 0, cpu: 0 };
 
@@ -117,7 +117,7 @@ function drawBall(id, x, y) {
     const cx = SX(cue.x), cy = SY(cue.y);
     let ax = SX(cue.x + dx) - cx, ay = SY(cue.y + dy) - cy;
     const al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
-    const gap = RB * 0.9 + Math.sin(Date.now() / 180) * RB * 0.35;
+    const gap = RB * 0.9 + Math.sin(Date.now() / 180) * RB * 0.3 + (aimPullPx || 0);
     const tx = cx - ax * (RB + gap), ty = cy - ay * (RB + gap);
     const bx = tx - ax * 300, by = ty - ay * 300;
     const px = -ay, py = ax;
@@ -230,12 +230,13 @@ function ballName(id) { return id === 0 ? t('whiteBallWord') : id === 1 ? t('yel
       const mdx = p.x - aimDrag.x, mdy = p.y - aimDrag.y;
       aimAngle += (-Math.sin(aimAngle) * mdx + Math.cos(aimAngle) * mdy) * 0.012;
       aimDrag.x = p.x; aimDrag.y = p.y;
+      const pullU = -((p.x - (aimDrag.sx ?? p.x)) * Math.cos(aimAngle) + (p.y - (aimDrag.sy ?? p.y)) * Math.sin(aimAngle)); aimPullPx = Math.max(0, Math.min(10, pullU)) * 7;
     }
     draw(balls, true);
   });
-  CV.addEventListener('pointerdown', e => { if (!over && turn === 'me' && !animating) { e.preventDefault(); CV.setPointerCapture(e.pointerId); const p0 = pointerTable(e); aimDrag = { x: p0.x, y: p0.y, a: aimAngle }; } });
-  CV.addEventListener('pointerup', () => { aimDrag = null; });
-  CV.addEventListener('pointercancel', () => { aimDrag = null; });
+  CV.addEventListener('pointerdown', e => { if (!over && turn === 'me' && !animating) { e.preventDefault(); CV.setPointerCapture(e.pointerId); const p0 = pointerTable(e); aimDrag = { x: p0.x, y: p0.y, sx: p0.x, sy: p0.y, a: aimAngle }; aimPullPx = 0; } });
+  CV.addEventListener('pointerup', () => { aimDrag = null; aimPullPx = 0; });
+  CV.addEventListener('pointercancel', () => { aimDrag = null; aimPullPx = 0; });
   $('powerRange').addEventListener('input', e => { $('powerVal').textContent = e.target.value; });
   function bindFine(id, dir) {
     const el = $(id); if (!el) return; let int = null;
