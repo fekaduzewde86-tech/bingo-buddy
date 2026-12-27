@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Host Billiards — Bingo &amp; Blocks Arena</title>
+<title>Host Billiards — ሰባ ደረጃ ጌም ዞን</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -32,8 +32,9 @@
     <label><span data-i18n="hostNameLabel"></span><input id="hostName" maxlength="20" data-i18n-ph="hostNamePh"></label>
     <label><span data-i18n="targetLabel"></span><select id="targetSel"></select></label>
     <p class="hint" style="font-weight:800;">🎱 1v1 Billiards carom — hit both balls in one shot for 1 point. First 2 paid players duel; extra players watch.</p>
+    <label><span data-i18n="duelModeLabel">Players</span><select id="duelModeSel"><option value="pvp" data-i18n="duelModePvp">👥 2+ Players — winner 80% · host 20%</option><option value="solo" data-i18n="duelModeSolo">👤 Solo vs CPU — winner 50% · host 50%</option></select></label>
     <label><span data-i18n="entryFeeLabel"></span><input id="entryFee" type="number" min="0" step="1" value="10"></label>
-    <label><span data-i18n="prizeShareLabel"></span><input id="prizeShare" type="number" min="10" max="100" step="5" value="50"></label>
+    <label><span data-i18n="prizeShareLabel"></span><input id="prizeShare" type="number" min="10" max="100" step="5" value="80"></label>
     <label style="flex-direction:row;align-items:center;gap:10px;">
       <input id="tipEnabled" type="checkbox" style="width:20px;height:20px;">
       <span data-i18n="allowTip"></span>
@@ -57,6 +58,7 @@
       <p class="hint" data-i18n="scanJoin"></p>
       <p id="cdText" style="font-weight:900;font-size:18px;margin-top:6px;"></p>
       <button class="btn" id="startBtn" data-i18n="startGame" disabled></button>
+      <button class="btn" id="playSoloBtn" hidden>🎮 Play Solo vs CPU</button>
       <button class="btn" id="finishBtn" data-i18n="endFinish" hidden style="background:#e74c3c;color:#fff;"></button>
     </div>
 
@@ -88,6 +90,7 @@
 <script src="app.js"></script>
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
+<script src="wallet-ui.js"></script>
 <script>
   initI18n(); initTheme();
   const $ = id => document.getElementById(id);
@@ -106,9 +109,25 @@
   }
   function escapeHtml(s) { return String(s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
+  function syncDuelMode() {
+    const solo = $('duelModeSel').value === 'solo';
+    $('prizeShare').value = solo ? 50 : 80;
+    if (solo) $('waitSec').value = 0;
+  }
+  $('duelModeSel').addEventListener('change', syncDuelMode);
+  if (new URLSearchParams(location.search).get('mode') === 'solo') $('duelModeSel').value = 'solo';
+  syncDuelMode();
+
+  $('playSoloBtn').addEventListener('click', async () => {
+    const name = ($('hostName').value || '').trim() || 'Player';
+    const token = (typeof bbToken === 'function') ? bbToken() : '';
+    const res = await post('/api/join', { code, name, token });
+    if (res && res.playerId) location.href = 'billiards-play.html?code=' + code + '&pid=' + res.playerId;
+  });
+
   $('createBtn').addEventListener('click', async () => {
     const res = await post('/api/create', {
-      game: 'billiards', mode: 'billiards', target: +$('targetSel').value,
+      game: 'billiards', mode: 'billiards', target: +$('targetSel').value, duelMode: $('duelModeSel').value,
       entryFee: $('entryFee').value, prizeShare: $('prizeShare').value,
       tipEnabled: $('tipEnabled').checked, tipAmount: $('tipAmount').value,
       name: $('roomName').value, hostName: $('hostName').value, waitSec: $('waitSec').value
@@ -116,6 +135,7 @@
     code = res.code; hostKey = res.hostKey;
     $('createPanel').hidden = true;
     $('lobbyPanel').hidden = false;
+    $('playSoloBtn').hidden = $('duelModeSel').value !== 'solo';
     $('roomCode').textContent = code;
     joinLink = location.origin + '/billiards-join.html?code=' + code;
     $('shareLink').textContent = joinLink;

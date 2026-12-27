@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>🎱 Billiards Solo — Bingo &amp; Blocks Arena</title>
+<title>🎱 Billiards Solo — ሰባ ደረጃ ጌም ዞን</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -41,10 +41,12 @@
       <input type="range" id="powerRange" min="10" max="100" value="60">
       <span id="powerVal">60</span>
     </div>
+    <div class="pool-power"><span data-i18n="fineAimWord">Fine aim</span><button class="btn ghost" id="aimLeftBtn" style="flex:1;padding:10px 0;">◀</button><button class="btn ghost" id="aimRightBtn" style="flex:1;padding:10px 0;">▶</button></div>
     <button class="btn" id="shootBtn" data-i18n="shootBtn">🎱 Shoot</button>
     <button class="btn" id="newBtn" data-i18n="playAgain" style="max-width:260px;margin:6px auto 0;"></button>
   </div>
 
+  <p class="hint center">💰 <span data-i18n="freePracticeWord">Free practice</span> · <a href="billiards-host.html?mode=solo" data-i18n="paidSoloWord" style="color:var(--accent);font-weight:800;">Paid Solo vs CPU (win 50%) →</a></p>
   <p class="fineprint" data-i18n="fineprint"></p>
 </div>
 
@@ -110,6 +112,28 @@ function drawBall(id, x, y) {
     if (hit && tHit < tWall) return { hx: cue.x + dx * tHit, hy: cue.y + dy * tHit, hit };
     return { hx: cue.x + dx * tWall, hy: cue.y + dy * tWall, hit: null };
   }
+  function drawCueStick(cue) {
+    const dx = Math.cos(aimAngle), dy = Math.sin(aimAngle);
+    const cx = SX(cue.x), cy = SY(cue.y);
+    let ax = SX(cue.x + dx) - cx, ay = SY(cue.y + dy) - cy;
+    const al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
+    const gap = RB * 0.9 + Math.sin(Date.now() / 180) * RB * 0.35;
+    const tx = cx - ax * (RB + gap), ty = cy - ay * (RB + gap);
+    const bx = tx - ax * 300, by = ty - ay * 300;
+    const px = -ay, py = ax;
+    CX.save();
+    CX.beginPath();
+    CX.moveTo(tx + px * 3, ty + py * 3); CX.lineTo(bx + px * 8, by + py * 8);
+    CX.lineTo(bx - px * 8, by - py * 8); CX.lineTo(tx - px * 3, ty - py * 3); CX.closePath();
+    CX.fillStyle = '#c98a4b'; CX.fill();
+    CX.strokeStyle = 'rgba(60,30,5,.6)'; CX.lineWidth = 1.5; CX.stroke();
+    const fx = tx - ax * 16, fy = ty - ay * 16;
+    CX.beginPath();
+    CX.moveTo(tx + px * 3, ty + py * 3); CX.lineTo(fx + px * 3.6, fy + py * 3.6);
+    CX.lineTo(fx - px * 3.6, fy - py * 3.6); CX.lineTo(tx - px * 3, ty - py * 3); CX.closePath();
+    CX.fillStyle = '#f8fafc'; CX.fill();
+    CX.restore();
+  }
   function draw(bl, showAim) {
     CX.fillStyle = '#5b3a1a'; CX.fillRect(0, 0, 800, 400);
     CX.fillStyle = '#14663c'; CX.fillRect(M - 14, M - 14, 800 - 2 * (M - 14), 400 - 2 * (M - 14));
@@ -119,6 +143,7 @@ function drawBall(id, x, y) {
       const a = aimInfo(cue, aimAngle, bl);
       CX.strokeStyle = 'rgba(255,255,255,.85)'; CX.lineWidth = 3; CX.setLineDash([10, 8]);
       CX.beginPath(); CX.moveTo(SX(cue.x), SY(cue.y)); CX.lineTo(SX(a.hx), SY(a.hy)); CX.stroke(); CX.setLineDash([]);
+      drawCueStick(cue);
       CX.beginPath(); CX.arc(SX(a.hx), SY(a.hy), RB, 0, 7); CX.strokeStyle = 'rgba(255,255,255,.9)'; CX.lineWidth = 2.5; CX.stroke();
       if (a.hit) {
         const vx = a.hit.x - a.hx, vy = a.hit.y - a.hy, vl = Math.hypot(vx, vy) || 1;
@@ -207,6 +232,13 @@ function ballName(id) { return id === 0 ? t('whiteBallWord') : id === 1 ? t('yel
   });
   CV.addEventListener('pointerdown', e => { if (!over && turn === 'me' && !animating) { e.preventDefault(); CV.setPointerCapture(e.pointerId); } });
   $('powerRange').addEventListener('input', e => { $('powerVal').textContent = e.target.value; });
+  function bindFine(id, dir) {
+    const el = $(id); if (!el) return; let int = null;
+    const step = () => { if (over || turn !== 'me' || animating) return; aimAngle += dir * 0.008; draw(balls, true); };
+    el.addEventListener('pointerdown', e => { e.preventDefault(); step(); int = setInterval(step, 60); });
+    ['pointerup','pointerleave','pointercancel'].forEach(t => el.addEventListener(t, () => { if (int) { clearInterval(int); int = null; } }));
+  }
+  bindFine('aimLeftBtn', -1); bindFine('aimRightBtn', 1);
 
   function newGame() {
     balls = Billiards.initialBalls(); turn = 'me'; aimAngle = 0; over = false;

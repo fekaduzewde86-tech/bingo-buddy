@@ -1,6 +1,7 @@
 /* 🎱 Billiards (carom) engine — shared by browser and server.
    Table 100x50, no pockets. Balls: 0 = white cue (player 1), 1 = yellow cue (player 2), 2 = red.
-   A shot scores 1 point ("carom") when the shooter's cue ball contacts BOTH other balls in one shot. */
+   A shot scores 1 point ("carom") when all three balls make contact in one shot
+   (the cue touches both others, in any order — a chain through a cushion counts too). */
 (function (global) {
   const W = 100, H = 50, R = 1.7;
   const FRICTION = 0.98, STOP = 0.03, MAXTICKS = 1200;
@@ -19,6 +20,7 @@
     const speed = 0.6 + Math.max(0.05, Math.min(1, power || 0.5)) * 3.3;
     cue.vx = Math.cos(angle) * speed; cue.vy = Math.sin(angle) * speed;
     const contacts = []; // ordered unique ids the cue ball collides with
+    const edges = new Set(); // every ball-ball collision pair (for chain scoring)
     const frames = [];
     const snap = () => frames.push(balls.map(b => [Math.round(b.x * 100) / 100, Math.round(b.y * 100) / 100]));
     snap();
@@ -37,6 +39,7 @@
         const minD = 2 * R;
         if (d2 >= minD * minD || d2 === 0) continue;
         const d = Math.sqrt(d2); dx /= d; dy /= d;
+        edges.add(Math.min(a.id, b.id) + '-' + Math.max(a.id, b.id));
         if ((a.id === cueId || b.id === cueId)) {
           const otherId = a.id === cueId ? b.id : a.id;
           if (!contacts.includes(otherId)) contacts.push(otherId);
@@ -60,8 +63,13 @@
       if (!anyMoving && tick > 2) { snap(); break; }
     }
     snap();
-    const others = balls.filter(b => b.id !== cueId).map(b => b.id);
-    const scored = others.every(id => contacts.includes(id));
+    // scored when the contact graph connects all three balls (cue touches both,
+    // or cue hits one ball which then reaches the other — chain counts, casual rule)
+    const adj = {};
+    edges.forEach(e => { const [x, y] = e.split('-'); (adj[x] = adj[x] || []).push(+y); (adj[y] = adj[y] || []).push(+x); });
+    const seen = new Set([cueId]); const stack = [cueId];
+    while (stack.length) { const cur = stack.pop(); for (const nb of (adj[cur] || [])) if (!seen.has(nb)) { seen.add(nb); stack.push(nb); } }
+    const scored = seen.size === 3;
     const finalBalls = balls.map(b => ({ id: b.id, x: Math.round(b.x * 100) / 100, y: Math.round(b.y * 100) / 100, pocketed: false }));
     return { frames, balls: finalBalls, contacts, scored };
   }

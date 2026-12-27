@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Host Block Blast — Bingo &amp; Blocks Arena</title>
+<title>Host Block Blast — ሰባ ደረጃ ጌም ዞን</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -33,7 +33,6 @@
     <label><span data-i18n="modeLabel"></span>
       <select id="modeSel">
         <option value="falling" data-i18n="modeFalling"></option>
-        <option value="classic" data-i18n="modeClassic"></option>
       </select>
     </label>
     <label><span data-i18n="targetLabel"></span><select id="targetSel"></select></label>
@@ -102,10 +101,9 @@
   function fillTargets() {
     const mode = $('modeSel').value;
     const opts = mode === 'classic' ? [50, 20, 30] : [50, 20, 30];
-    $('targetSel').innerHTML = opts.map(v => '<option value="' + v + '">' + fmt(v) + ' pts</option>').join('');
+    $('targetSel').innerHTML = opts.map(v => '<option value="' + v + '">' + fmt(v) + ' lines</option>').join('');
   }
   $('modeSel').addEventListener('change', fillTargets);
-  if (new URLSearchParams(location.search).get('mode') === 'classic') $('modeSel').value = 'classic';
   fillTargets();
 
   async function post(path, body) {
