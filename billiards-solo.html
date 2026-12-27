@@ -66,7 +66,7 @@
   initI18n(); initTheme();
   const $ = id => document.getElementById(id);
   const q = new URLSearchParams(location.search);
-  let balls = null, turn = 'me', aimAngle = 0, animating = false, over = false;
+  let balls = null, turn = 'me', aimAngle = 0, aimDrag = null, animating = false, over = false;
   const GOAL = 5;
   let points = { me: 0, cpu: 0 };
 
@@ -227,10 +227,17 @@ function ballName(id) { return id === 0 ? t('whiteBallWord') : id === 1 ? t('yel
     if (!cue) return;
     const p = pointerTable(e);
     if (Math.hypot(p.x - cue.x, p.y - cue.y) < 2) return;
-    aimAngle = Math.atan2(p.y - cue.y, p.x - cue.x);
+    if (aimDrag && Math.hypot(aimDrag.x - cue.x, aimDrag.y - cue.y) > 2) {
+      const dAng = Math.atan2(p.y - cue.y, p.x - cue.x) - Math.atan2(aimDrag.y - cue.y, aimDrag.x - cue.x);
+      aimAngle = aimDrag.a + Math.atan2(Math.sin(dAng), Math.cos(dAng));
+    } else {
+      aimAngle = Math.atan2(p.y - cue.y, p.x - cue.x);
+    }
     draw(balls, true);
   });
-  CV.addEventListener('pointerdown', e => { if (!over && turn === 'me' && !animating) { e.preventDefault(); CV.setPointerCapture(e.pointerId); } });
+  CV.addEventListener('pointerdown', e => { if (!over && turn === 'me' && !animating) { e.preventDefault(); CV.setPointerCapture(e.pointerId); const p0 = pointerTable(e); aimDrag = { x: p0.x, y: p0.y, a: aimAngle }; } });
+  CV.addEventListener('pointerup', () => { aimDrag = null; });
+  CV.addEventListener('pointercancel', () => { aimDrag = null; });
   $('powerRange').addEventListener('input', e => { $('powerVal').textContent = e.target.value; });
   function bindFine(id, dir) {
     const el = $(id); if (!el) return; let int = null;
