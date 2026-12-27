@@ -1,7 +1,7 @@
 {
-  "name": "Bingo & Blocks Arena",
-  "short_name": "BingoBlocks",
-  "description": "Bingo, Block Falling & Classic 8×8 — play solo, host games, win real prizes with one wallet.",
+  "name": "ሰባ ደረጃ ጌም ዞን",
+  "short_name": "ሰባ ደረጃ",
+  "description": "Bingo, Blocks, Snake, ዳማ, Pool & Billiards — play solo, host games, win real prizes with one wallet.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

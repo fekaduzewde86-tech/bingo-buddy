@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Join Pool — Bingo &amp; Blocks Arena</title>
+<title>Join Pool — ሰባ ደረጃ ጌም ዞን</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -64,7 +64,7 @@
     try {
       const r = await fetch('/api/lobby');
       const data = await r.json();
-      const list = (data.rooms || []).filter(g => (g.game || 'bingo') === 'pool');
+      const list = (data.rooms || []).filter(g => (g.game || 'bingo') === 'pool' && g.duelMode !== 'solo');
       $('noGames').style.display = list.length ? 'none' : '';
       $('gameList').innerHTML = list.map(g =>
         '<button class="game-card" data-code="' + g.code + '">' +

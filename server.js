@@ -1,4 +1,4 @@
-// Bingo Buddy — business edition server
+// ሰባ ደረጃ ጌም ዞን — business edition server
 // Pure Node.js, no dependencies. Serves static pages + room API.
 const http = require('http');
 const fs = require('fs');
@@ -57,11 +57,20 @@ function parsePaymentText(text) {
 }
 function creditDeposit(dep, via, ref) {
   if (!dep || dep.status !== 'pending') return false;
+  const isFirstDeposit = !deposits.some(d => d.id !== dep.id && d.userId === dep.userId && d.status === 'credited');
   dep.status = 'credited'; dep.via = via || 'manual';
   if (ref) dep.ref = ref;
   if (dep.ref) usedRefs.add(dep.ref);
   const u = [...usersByPhone.values()].find(x => x.id === dep.userId);
-  if (u) { u.balance = (u.balance || 0) + dep.amount; addLedger(u, 'deposit', dep.amount, 'Deposit ' + dep.id + (via === 'sms-auto' ? ' (auto)' : '')); }
+  if (u) {
+    u.balance = (u.balance || 0) + dep.amount;
+    addLedger(u, 'deposit', dep.amount, 'Deposit ' + dep.id + (via === 'sms-auto' ? ' (auto)' : ''));
+    if (isFirstDeposit && dep.amount > 0) {
+      dep.bonus = dep.amount; dep.firstDeposit = true;
+      u.balance += dep.amount;
+      addLedger(u, 'deposit-bonus', dep.amount, 'First-deposit bonus 100% (no cap)');
+    }
+  }
   saveData();
   return true;
 }
@@ -114,7 +123,7 @@ function genCode() {
   return s;
 }
 
-function createRoom({ pattern = 'line', entryFee = 20, prizeShare = 0, tipEnabled = true, tipAmount = 2, name = '', hostName = '', waitSec = 60, game = 'bingo', mode = 'falling', target = 0 } = {}) {
+function createRoom({ pattern = 'line', entryFee = 20, prizeShare = 0, tipEnabled = true, tipAmount = 2, name = '', hostName = '', waitSec = 60, game = 'bingo', mode = 'falling', target = 0, duelMode = 'pvp' } = {}) {
   let code;
   do { code = genCode(); } while (rooms.has(code));
   const room = {
@@ -122,19 +131,20 @@ function createRoom({ pattern = 'line', entryFee = 20, prizeShare = 0, tipEnable
     game: (game === 'block' || game === 'snake' || game === 'checkers' || game === 'pool' || game === 'billiards') ? game : 'bingo',
     mode: game === 'snake' ? 'snake' : game === 'checkers' ? 'checkers' : game === 'pool' ? 'pool' : game === 'billiards' ? 'billiards' : (mode === 'classic' ? 'classic' : 'falling'),
     target: (game === 'checkers' || game === 'pool') ? 0 : game === 'billiards' ? Math.max(1, Math.min(500, +target || 5)) : Math.min(50000, Math.max(10, +target || (game === 'snake' ? 25 : (game === 'block' ? 50 : 10000)))),
-    duel: null,
+    duel: null, duelMode: duelMode === 'solo' ? 'solo' : 'pvp',
     playStartedAt: 0,
     name: String(name).trim().slice(0, 40),
     hostName: String(hostName).trim().slice(0, 20),
     waitSec: Math.max(0, +waitSec || 0),
     startsAt: Date.now() + Math.max(0, +waitSec || 0) * 1000,
     entryFee: Math.max(0, +entryFee || 0),
-    prizeShare: Math.min(100, Math.max(10, +prizeShare || ((game === 'block' || game === 'snake' || game === 'checkers' || game === 'pool' || game === 'billiards') ? 50 : 80))), // bingo: winner 80% (host 20%) | block/snake: winner 50% (host 50%)
+    prizeShare: Math.min(100, Math.max(10, +prizeShare || ((game === 'block' || game === 'snake') ? 50 : 80))), // bingo + PvP duels: winner 80% (host 20%) | block/snake/solo-CPU: 50%
     tipEnabled: tipEnabled !== false,
     tipAmount: Math.max(0, +tipAmount || 0),
     players: [], deck: shuffle(Array.from({ length: 75 }, (_, i) => i + 1)),
     called: [], status: 'lobby', winner: null, paidOut: false, createdAt: Date.now()
   };
+  if ((room.game === 'checkers' || room.game === 'pool' || room.game === 'billiards') && room.duelMode === 'solo') room.prizeShare = 50; // solo vs CPU: host keeps 50%
   rooms.set(code, room);
   return room;
 }
@@ -157,7 +167,7 @@ function publicRoom(room, playerId) {
       paid: !!p.paid, claimed: !!p.claimed, score: p.score || 0, lines: p.lines || 0, finished: !!p.finished, walletPaid: !!p.walletPaid, claimedRef: p.claimedRef || '', tipRef: p.tipRef || '', hasImg: !!p.claimImg,
       tipPaid: !!p.tipPaid, tipClaimed: !!p.tipClaimed
     })),
-    winner: room.winner, duel: poolDuelPublic(room),
+    winner: room.winner, duel: poolDuelPublic(room), duelMode: room.duelMode || 'pvp',
     tipEnabled: room.tipEnabled, tipAmount: room.tipAmount,
     startsAt: room.startsAt, waitSec: room.waitSec,
     payment: PAYMENT
@@ -219,12 +229,12 @@ function startRoom(room) {
   room.winner = null; room.status = 'playing'; room.playStartedAt = Date.now();
   if (room.game === 'billiards') {
     room.players.forEach(pl => { pl.cards = null; pl.score = 0; pl.lines = 0; pl.finished = false; pl.finishedAt = 0; });
-    room.duel = { type: 'billiards', balls: Billiards.initialBalls(), scores: {}, players: room.players.slice(0, 2).map(x => x.id), turn: room.players[0].id, seq: 0, shots: 0, lastShot: null };
+    room.duel = { type: 'billiards', balls: Billiards.initialBalls(), scores: {}, players: room.duelMode === 'solo' ? [room.players[0].id, 'CPU'] : room.players.slice(0, 2).map(x => x.id), turn: room.players[0].id, seq: 0, shots: 0, lastShot: null };
     return;
   }
   if (room.game === 'pool') {
     room.players.forEach(pl => { pl.cards = null; pl.score = 0; pl.lines = 0; pl.finished = false; pl.finishedAt = 0; });
-    room.duel = { type: 'pool', balls: Pool.rackBalls(), groups: {}, turn: room.players[0].id, players: room.players.slice(0, 2).map(x => x.id), pocketedBy: {}, seq: 0, shots: 0, lastShot: null };
+    room.duel = { type: 'pool', balls: Pool.rackBalls(), groups: {}, turn: room.players[0].id, players: room.duelMode === 'solo' ? [room.players[0].id, 'CPU'] : room.players.slice(0, 2).map(x => x.id), pocketedBy: {}, seq: 0, shots: 0, lastShot: null };
     return;
   }
   if (room.game === 'checkers') {
@@ -293,8 +303,142 @@ function ckApply(bd, move) {
   return { board: b, mustPiece, promoted };
 }
 function ckCount(bd, side) { let n = 0; for (const row of bd) for (const p of row) if (ckSideOf(p) === side) n++; return n; }
+
+/* ---------- CPU opponent for solo duel rooms ---------- */
+function ckAllCaptures(bd, side) {
+  const out = [];
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (ckSideOf(bd[r][c]) === side) out.push(...ckCapturesFor(bd, r, c));
+  return out;
+}
+function ckEvaluate(bd, side) {
+  let s = 0;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const pc = bd[r][c]; if (!pc) continue;
+    const mine = ckSideOf(pc) === side;
+    let v;
+    if (pc === 2 || pc === 4) v = 190;
+    else {
+      v = 100;
+      v += (ckSideOf(pc) === 'red' ? (7 - r) : r) * 5;
+      if (ckSideOf(pc) === 'red' && r === 7) v += 10;
+      if (ckSideOf(pc) === 'black' && r === 0) v += 10;
+      if (c >= 2 && c <= 5 && r >= 2 && r <= 5) v += 7;
+    }
+    s += mine ? v : -v;
+  }
+  const opp = side === 'red' ? 'black' : 'red';
+  s += (ckLegal(bd, side, null).length - ckLegal(bd, opp, null).length) * 3;
+  return s;
+}
+function ckSearch(bd, turn, mustPiece, depth, alpha, beta, rootSide) {
+  // win/lose by pieces or no moves
+  if (!ckCount(bd, 'red')) return rootSide === 'black' ? 100000 : -100000;
+  if (!ckCount(bd, 'black')) return rootSide === 'red' ? 100000 : -100000;
+  const moves = ckLegal(bd, turn, mustPiece);
+  if (!moves.length) return turn === rootSide ? -100000 : 100000;
+  if (depth <= 0) {
+    if (!mustPiece && ckAllCaptures(bd, turn).length) return ckSearch(bd, turn, mustPiece, 1, alpha, beta, rootSide);
+    return ckEvaluate(bd, rootSide);
+  }
+  moves.sort((a, b) => (b.capture ? 1 : 0) - (a.capture ? 1 : 0));
+  const otherSide = turn === 'red' ? 'black' : 'red';
+  if (turn === rootSide) {
+    let best = -Infinity;
+    for (const m of moves) {
+      const res = ckApply(bd, m);
+      const v = ckSearch(res.board, res.mustPiece ? turn : otherSide, res.mustPiece, depth - 1, alpha, beta, rootSide);
+      best = Math.max(best, v); alpha = Math.max(alpha, v);
+      if (beta <= alpha) break;
+    }
+    return best;
+  }
+  let best = Infinity;
+  for (const m of moves) {
+    const res = ckApply(bd, m);
+    const v = ckSearch(res.board, res.mustPiece ? turn : otherSide, res.mustPiece, depth - 1, alpha, beta, rootSide);
+    best = Math.min(best, v); beta = Math.min(beta, v);
+    if (beta <= alpha) break;
+  }
+  return best;
+}
+function ckBestMove(bd, side, mustPiece) {
+  const moves = ckLegal(bd, side, mustPiece);
+  if (!moves.length) return null;
+  if (moves.length === 1) return moves[0];
+  moves.sort((a, b) => (b.capture ? 1 : 0) - (a.capture ? 1 : 0));
+  const opp = side === 'red' ? 'black' : 'red';
+  let best = null, bestV = -Infinity, alpha = -Infinity;
+  for (const m of moves) {
+    const res = ckApply(bd, m);
+    const v = ckSearch(res.board, res.mustPiece ? side : opp, res.mustPiece, 4, alpha, Infinity, side);
+    if (v > bestV) { bestV = v; best = m; }
+    alpha = Math.max(alpha, v);
+  }
+  return best;
+}
+function cpuWinnerObj(room) {
+  const d = room.duel || {};
+  if (d.type === 'checkers') return { id: 'CPU', name: 'CPU', score: (d.captured && d.captured.black) || 0, lines: ckCount(d.board, 'black') };
+  if (d.type === 'pool') return { id: 'CPU', name: 'CPU', score: (d.pocketedBy && d.pocketedBy['CPU']) || 0, lines: 0 };
+  if (d.type === 'billiards') return { id: 'CPU', name: 'CPU', score: (d.scores && d.scores['CPU']) || 0, lines: 0 };
+  return { id: 'CPU', name: 'CPU', score: 0, lines: 0 };
+}
+function applyCpuCheckersTurn(room) {
+  const duel = room.duel; if (!duel || room.winner) return;
+  let guard = 0;
+  while (duel.turn === 'CPU' && !room.winner && guard++ < 24) {
+    const mv = ckBestMove(duel.board, 'black', duel.mustPiece);
+    if (!mv) break;
+    const res = ckApply(duel.board, mv);
+    duel.board = res.board; duel.moves++;
+    if (mv.capture) duel.captured.black++;
+    if (!ckCount(duel.board, 'red')) { duelFinish(room, cpuWinnerObj(room), 'checkers'); return; }
+    if (!ckCount(duel.board, 'black')) { duelFinish(room, room.players[0], 'checkers'); return; }
+    if (res.mustPiece) { duel.mustPiece = res.mustPiece; }
+    else {
+      duel.mustPiece = null;
+      duel.turn = room.players[0].id;
+      if (!ckLegal(duel.board, 'red', null).length) { duelFinish(room, cpuWinnerObj(room), 'checkers'); return; }
+    }
+  }
+}
+function applyCpuPoolTurn(room) {
+  const duel = room.duel; if (!duel || room.winner) return;
+  let guard = 0;
+  while (duel.turn === 'CPU' && !room.winner && guard++ < 12) {
+    const pid = duel.players[0];
+    const shot = Pool.aiChooseShot(duel.balls, duel.groups, 'CPU', pid);
+    const sim = Pool.simulateShot(duel.balls, shot.angle, shot.power);
+    const res2 = Pool.resolveShot({ balls: duel.balls, groups: duel.groups }, 'CPU', pid, sim);
+    duel.balls = res2.balls; duel.groups = res2.groups; duel.seq++; duel.shots++;
+    if (res2.pocketed.length) duel.pocketedBy['CPU'] = (duel.pocketedBy['CPU'] || 0) + res2.pocketed.length;
+    duel.lastShot = { seq: duel.seq, shooterId: 'CPU', pocketed: res2.pocketed, foul: res2.foul, reasons: res2.reasons, continueTurn: res2.continueTurn, winnerId: res2.winnerId, assigned: res2.assigned, eightPocketed: res2.eightPocketed, frames: sim.frames };
+    if (res2.winnerId) { duelFinish(room, res2.winnerId === 'CPU' ? cpuWinnerObj(room) : room.players.find(x => x.id === res2.winnerId), 'pool-8ball'); return; }
+    if (!res2.continueTurn) { duel.turn = pid; return; }
+  }
+}
+function applyCpuBilliardsTurn(room) {
+  const duel = room.duel; if (!duel || room.winner) return;
+  let guard = 0;
+  while (duel.turn === 'CPU' && !room.winner && guard++ < 12) {
+    const pid = duel.players[0];
+    const shot = Billiards.aiChooseShot(duel.balls, 1);
+    const sim = Billiards.simulateShot(duel.balls, 1, shot.angle, shot.power);
+    duel.balls = sim.balls; duel.seq++; duel.shots++;
+    let pts = duel.scores['CPU'] || 0;
+    if (sim.scored) { pts++; duel.scores['CPU'] = pts; }
+    duel.lastShot = { seq: duel.seq, shooterId: 'CPU', cueId: 1, scored: sim.scored, contacts: sim.contacts, points: pts, target: room.target, frames: sim.frames };
+    if (sim.scored && pts >= (room.target || 5)) { duelFinish(room, cpuWinnerObj(room), 'billiards-goal'); return; }
+    if (!sim.scored) { duel.turn = pid; return; }
+  }
+}
 function startCheckers(room) {
   room.duel = { type: 'checkers', board: ckInitial(), turn: room.players[0].id, sides: {}, captured: { red: 0, black: 0 }, mustPiece: null, moves: 0 };
+  if (room.duelMode === 'solo') {
+    room.duel.sides[room.players[0].id] = 'red';
+    room.duel.sides['CPU'] = 'black';
+    return;
+  }
   room.players.forEach((pl, i) => { room.duel.sides[pl.id] = i === 0 ? 'red' : i === 1 ? 'black' : null; });
 }
 function duelFinish(room, winnerPlayer, reason) {
@@ -356,7 +500,7 @@ async function apiGet(u, res) {
       .map(r => {
         const money = r.players.reduce((s, p) => s + (p.paid ? r.entryFee : 0) + (p.tipPaid ? r.tipAmount : 0), 0);
         return {
-          code: r.code, name: r.name, hostName: r.hostName, pattern: r.pattern, game: r.game || 'bingo', mode: r.mode || 'falling', target: r.target || 0,
+          code: r.code, name: r.name, hostName: r.hostName, pattern: r.pattern, game: r.game || 'bingo', mode: r.mode || 'falling', duelMode: r.duelMode || 'pvp', target: r.target || 0,
           entryFee: r.entryFee, tipEnabled: r.tipEnabled, tipAmount: r.tipAmount,
           players: r.players.length, status: r.status, startsAt: r.startsAt,
           prizePool: Math.round(money * r.prizeShare / 100)
@@ -437,7 +581,7 @@ async function apiPost(u, req, res) {
     if (dep.status !== 'pending') return send(res, 400, { error: 'already-done' });
     if (body.approve) creditDeposit(dep, 'manual');
     else { dep.status = 'rejected'; saveData(); }
-    return send(res, 200, { ok: true, status: dep.status });
+    return send(res, 200, { ok: true, status: dep.status, bonus: dep.bonus || 0, firstDeposit: !!dep.firstDeposit });
   }
   if (p === '/api/auto-match') {
     // host pastes the Telebirr/CBE payment SMS -> system matches + credits by itself
@@ -524,7 +668,7 @@ async function apiPost(u, req, res) {
   }
   if (p === '/api/start') {
     if (room.hostKey !== body.hostKey) return send(res, 403, { error: 'bad-host' });
-    if (room.players.length < 2) return send(res, 400, { error: 'need-two-players' });
+    if (room.players.length < (room.duelMode === 'solo' ? 1 : 2)) return send(res, 400, { error: 'need-two-players' });
     if (Date.now() < room.startsAt) return send(res, 400, { error: 'wait-countdown' });
     startRoom(room);
     return send(res, 200, { ok: true });
@@ -611,6 +755,7 @@ async function apiPost(u, req, res) {
     } else if (!sim.scored) {
       room.duel.turn = opponentId;
     }
+    if (!room.winner && room.duelMode === 'solo' && room.duel.turn === 'CPU') applyCpuBilliardsTurn(room);
     return send(res, 200, { ok: true, frames: sim.frames, result, duel: poolDuelPublic(room), winner: room.winner });
   }
   if (p === '/api/billiards-resign') {
@@ -620,7 +765,7 @@ async function apiPost(u, req, res) {
     if (!player) return send(res, 404, { error: 'player-not-found' });
     if (!room.duel.players.includes(player.id)) return send(res, 400, { error: 'spectator' });
     const opp = room.players.find(x => x.id !== player.id && room.duel.players.includes(x.id));
-    duelFinish(room, opp || null, 'resign');
+    duelFinish(room, opp || (room.duelMode === 'solo' ? cpuWinnerObj(room) : null), 'resign');
     return send(res, 200, { ok: true, winner: room.winner });
   }
   if (p === '/api/pool-shot') {
@@ -654,6 +799,7 @@ async function apiPost(u, req, res) {
     } else if (!res2.continueTurn) {
       room.duel.turn = opponentId;
     }
+    if (!room.winner && room.duelMode === 'solo' && room.duel.turn === 'CPU') applyCpuPoolTurn(room);
     return send(res, 200, { ok: true, frames: sim.frames, result, duel: poolDuelPublic(room), winner: room.winner });
   }
   if (p === '/api/pool-resign') {
@@ -663,7 +809,7 @@ async function apiPost(u, req, res) {
     if (!player) return send(res, 404, { error: 'player-not-found' });
     if (!room.duel.players.includes(player.id)) return send(res, 400, { error: 'spectator' });
     const opp = room.players.find(x => x.id !== player.id && room.duel.players.includes(x.id));
-    duelFinish(room, opp || null, 'resign');
+    duelFinish(room, opp || (room.duelMode === 'solo' ? cpuWinnerObj(room) : null), 'resign');
     return send(res, 200, { ok: true, winner: room.winner });
   }
   if (p === '/api/checkers-move') {
@@ -685,7 +831,7 @@ async function apiPost(u, req, res) {
     player.score = room.duel.captured[side];
     player.lines = ckCount(room.duel.board, side);
     const oppSide = side === 'red' ? 'black' : 'red';
-    const oppPlayer = room.players.find(x => room.duel.sides[x.id] === oppSide);
+    const oppPlayer = room.players.find(x => room.duel.sides[x.id] === oppSide) || (room.duel.sides['CPU'] === oppSide ? { id: 'CPU', name: 'CPU' } : null);
     if (!ckCount(room.duel.board, oppSide)) { duelFinish(room, player, 'checkers'); return send(res, 200, { ok: true, duel: room.duel, winner: room.winner }); }
     if (res2.mustPiece) { room.duel.mustPiece = res2.mustPiece; }
     else {
@@ -693,6 +839,7 @@ async function apiPost(u, req, res) {
       room.duel.turn = oppPlayer ? oppPlayer.id : room.duel.turn;
       if (oppPlayer && !ckLegal(room.duel.board, oppSide, null).length) { duelFinish(room, player, 'checkers'); return send(res, 200, { ok: true, duel: room.duel, winner: room.winner }); }
     }
+    if (!room.winner && room.duelMode === 'solo' && room.duel.turn === 'CPU') applyCpuCheckersTurn(room);
     return send(res, 200, { ok: true, duel: room.duel, winner: room.winner });
   }
   if (p === '/api/checkers-resign') {
@@ -703,7 +850,7 @@ async function apiPost(u, req, res) {
     const side = room.duel.sides[player.id];
     if (!side) return send(res, 400, { error: 'spectator' });
     const oppSide = side === 'red' ? 'black' : 'red';
-    const oppPlayer = room.players.find(x => room.duel.sides[x.id] === oppSide);
+    const oppPlayer = room.players.find(x => room.duel.sides[x.id] === oppSide) || (room.duel.sides['CPU'] === oppSide ? cpuWinnerObj(room) : null);
     duelFinish(room, oppPlayer || null, 'resign');
     return send(res, 200, { ok: true, winner: room.winner });
   }
@@ -717,6 +864,9 @@ async function apiPost(u, req, res) {
       if (pa && pb) {
         const sa = room.duel.scores[pa.id] || 0, sb = room.duel.scores[pb.id] || 0;
         if (sa > sb) w = pa; else if (sb > sa) w = pb;
+      } else if (pa && ids[1] === 'CPU') {
+        const sc = room.duel.scores['CPU'] || 0, sa2 = room.duel.scores[pa.id] || 0;
+        if (sc > sa2) w = cpuWinnerObj(room); else if (sa2 > sc) w = pa;
       }
       duelFinish(room, w, 'host-ended');
       return send(res, 200, { ok: true, winner: room.winner });
@@ -726,7 +876,10 @@ async function apiPost(u, req, res) {
       const ids = room.duel.players;
       const pa = room.players.find(x => x.id === ids[0]), pb = room.players.find(x => x.id === ids[1]);
       let w = null;
-      if (pa && pb) {
+      if (!pb && pa && ids[1] === 'CPU') {
+        const sc = room.duel.pocketedBy['CPU'] || 0, sa2 = room.duel.pocketedBy[pa.id] || 0;
+        if (sc > sa2) w = cpuWinnerObj(room); else if (sa2 > sc) w = pa;
+      } else if (pa && pb) {
         const sa = room.duel.pocketedBy[pa.id] || 0, sb = room.duel.pocketedBy[pb.id] || 0;
         if (sa > sb) w = pa; else if (sb > sa) w = pb;
         else {
@@ -741,6 +894,11 @@ async function apiPost(u, req, res) {
     }
     if (room.game !== 'checkers' || !room.duel) return send(res, 400, { error: 'not-game' });
     if (room.status !== 'playing') return send(res, 400, { error: 'not-playing' });
+    if (room.duelMode === 'solo') {
+      const w = room.duel.captured.black > room.duel.captured.red ? cpuWinnerObj(room) : (room.duel.captured.red > room.duel.captured.black ? room.players[0] : null);
+      duelFinish(room, w, 'host-ended');
+      return send(res, 200, { ok: true, winner: room.winner });
+    }
     const duelists = room.players.filter(x => room.duel.sides[x.id]);
     duelists.sort((a, b) => (ckCount(room.duel.board, room.duel.sides[b.id]) - ckCount(room.duel.board, room.duel.sides[a.id])) || ((b.score || 0) - (a.score || 0)));
     let w = null;
@@ -811,7 +969,7 @@ const server = http.createServer((req, res) => {
 setInterval(() => {
   const now = Date.now();
   for (const room of rooms.values()) {
-    if (room.status === 'lobby' && room.players.length >= 2 && now >= room.startsAt) {
+    if (room.status === 'lobby' && room.players.length >= (room.duelMode === 'solo' ? 1 : 2) && now >= room.startsAt) {
       startRoom(room);
     }
   }
@@ -823,4 +981,4 @@ setInterval(() => {
   for (const [code, r] of rooms) if (r.createdAt < cutoff) rooms.delete(code);
 }, 60000);
 
-server.listen(PORT, '0.0.0.0', () => console.log('Bingo Buddy running on http://0.0.0.0:' + PORT));
+server.listen(PORT, '0.0.0.0', () => console.log('ሰባ ደረጃ ጌም ዞን running on http://0.0.0.0:' + PORT));

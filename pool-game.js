@@ -1,7 +1,7 @@
 /* 🎱 Pool (8-ball) engine — shared by browser (solo + animation) and server (authoritative shots).
    Table coordinates: x 0..100, y 0..50. Ball id 0 = cue, 1-7 solids, 8 = black, 9-15 stripes. */
 (function (global) {
-  const W = 100, H = 50, R = 1.7, PR = 3.4;
+  const W = 100, H = 50, R = 1.7, PR = 4.3; // generous pockets — casual-friendly
   const FRICTION = 0.98, STOP = 0.03, MAXTICKS = 1200;
   const POCKETS = [[0, 0], [50, 0], [100, 0], [0, 50], [50, 50], [100, 50]];
   const COLORS = { 1: '#facc15', 2: '#2563eb', 3: '#dc2626', 4: '#9333ea', 5: '#f97316', 6: '#16a34a', 7: '#7f1d1d', 8: '#111827' };
