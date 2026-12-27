@@ -29,14 +29,14 @@
   <div class="panel-box center">
     <h3 id="userName" style="min-height:1.5em;">👤</h3>
     <p class="hint" data-i18n="balanceWord"></p>
-    <div style="font-size:42px;font-weight:900;color:var(--accent);"><span id="balanceVal">0</span> <span style="font-size:20px;">Birr</span></div>
+    <div style="font-size:42px;font-weight:900;color:var(--accent);font-variant-numeric:tabular-nums;"><span id="balanceVal">0</span> <span style="font-size:20px;">Birr</span></div>
     <button class="mini-btn" id="logoutBtn" type="button" data-i18n="logout"></button>
   </div>
 
   <div class="panel-box">
     <h3 data-i18n="depositWord"></h3>
     <p class="hint" style="font-weight:800;" data-i18n="depositStep1Word">1️⃣ Send money — tap Copy</p>
-    <p class="hint" id="payNums" style="font-weight:800;color:var(--text);font-size:16px;min-height:44px;">Telebirr: … · CBE: …</p>
+    <div style="min-height:98px;"><p class="hint" id="payNums" style="font-weight:800;color:var(--text);font-size:16px;min-height:44px;">Telebirr: … · CBE: …</p></div>
     <p class="hint" style="font-weight:800;margin-top:4px;" data-i18n="depositStep2Word">2️⃣ Upload receipt screenshot or paste SMS</p>
     <label><span data-i18n="receiptScreenshotWord">📸 Receipt screenshot</span><input id="receiptFile" type="file" accept="image/*"></label>
     <p class="msg" id="ocrMsg"></p>
@@ -52,9 +52,9 @@
 
   <div class="panel-box">
     <h3 data-i18n="myTransactions"></h3>
-    <ul class="plist" id="ledgerList" style="min-height:44px;"><li>…</li></ul>
+    <ul class="plist" id="ledgerList" style="min-height:132px;"><li>…</li></ul>
     <h3 style="margin-top:12px;">Deposits</h3>
-    <ul class="plist" id="depositList" style="min-height:44px;"><li>…</li></ul>
+    <ul class="plist" id="depositList" style="min-height:92px;"><li>…</li></ul>
   </div>
 
   <p class="center"><a class="hint" href="wallet-admin.html" data-i18n="hostVerifyDeposits"></a></p>

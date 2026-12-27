@@ -30,7 +30,7 @@ function renderAccountBar(el) {
   if (bbToken() && u) {
     el.innerHTML =
       '<span style="font-weight:800;">👤 ' + bbEsc(u.name) + '</span>' +
-      '<span class="mini-btn" style="cursor:default;">💰 ' + (u.balance || 0) + ' Birr</span>' +
+      '<span class="mini-btn" style="cursor:default;font-variant-numeric:tabular-nums;">💰 ' + (u.balance || 0) + ' Birr</span>' +
       '<a class="mini-btn" href="wallet.html" style="text-decoration:none;">' + hasT('walletWord') + '</a>' +
       '<button class="mini-btn" id="bbLogoutBtn" type="button">' + hasT('logout') + '</button>';
     const b = document.getElementById('bbLogoutBtn');
@@ -150,4 +150,48 @@ function bbBindReceipt(inputId, opts) {
       if (msg) msg.textContent = '⚠️ Receipt reading failed — type amount/code manually.';
     }
   });
+}
+
+/* ---- tap-to-copy Telebirr / CBE payment numbers (v49) ---- */
+function bbParsePayNumbers(text) {
+  return String(text || '').replace(/[^0-9 ]/g, ' ').split(/\s+/).filter(x => /^\d{9,}$/.test(x));
+}
+async function bbCopyText(str) {
+  try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(str); return true; } } catch (e) {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = str; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, str.length);
+    const ok = document.execCommand('copy'); ta.remove(); return ok;
+  } catch (e) { return false; }
+}
+function bbWirePaymentCopy() {
+  const src = document.getElementById('payNums');
+  if (!src || src.dataset.copyWired) return;
+  src.dataset.copyWired = '1';
+  const hasT = window.t || function (k) { return k; };
+  const row = document.createElement('div');
+  row.className = 'pay-copy-row';
+  [['telebirr', 0, 'copyTelebirrWord', '📋 Copy Telebirr'], ['cbe', 1, 'copyCbeWord', '📋 Copy CBE']].forEach(function (pair) {
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.className = 'mini-btn';
+    let label = hasT(pair[2]); if (!label || label === pair[2]) label = pair[3];
+    btn.textContent = label;
+    btn.addEventListener('click', async () => {
+      const nums = bbParsePayNumbers(src.textContent);
+      const num = nums[pair[1]];
+      if (!num) return;
+      if (await bbCopyText(num)) {
+        let done = hasT('copiedWord'); if (!done || done === 'copiedWord') done = '✓ Copied';
+        btn.textContent = done;
+        setTimeout(() => { btn.textContent = label; }, 1800);
+      }
+    });
+    row.appendChild(btn);
+  });
+  src.parentNode.insertBefore(row, src.nextSibling);
+}
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bbWirePaymentCopy);
+  else bbWirePaymentCopy();
 }
