@@ -112,6 +112,7 @@
 <script>
   initI18n(); initTheme();
   const $ = id => document.getElementById(id);
+  if (new URLSearchParams(location.search).get('autoPaid') && $('msg')) $('msg').textContent = t('autoPaidWord');
   const fmt = n => (n || 0).toLocaleString('en-US');
   const q = new URLSearchParams(location.search);
   const code = (q.get('code') || '').toUpperCase();

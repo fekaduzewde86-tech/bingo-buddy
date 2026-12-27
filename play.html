@@ -93,6 +93,7 @@
   const q = new URLSearchParams(location.search);
   const code = q.get('code'), pid = q.get('pid');
   const $ = id => document.getElementById(id);
+  if (new URLSearchParams(location.search).get('autoPaid') && $('msg')) $('msg').textContent = t('autoPaidWord');
   const COLORS = { B:'#e74c3c', I:'#f39c12', N:'#27ae60', G:'#2980b9', O:'#8e44ad' };
   const LETTERS = ['B','I','N','G','O'];
   let room = null, builtCount = 0;

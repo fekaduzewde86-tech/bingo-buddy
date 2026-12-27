@@ -122,7 +122,7 @@
     const name = ($('hostName').value || '').trim() || 'Player';
     const token = (typeof bbToken === 'function') ? bbToken() : '';
     const res = await post('/api/join', { code, name, token });
-    if (res && res.playerId) location.href = 'billiards-play.html?code=' + code + '&pid=' + res.playerId;
+    if (res && res.playerId) location.href = 'billiards-play.html?code=' + code + '&pid=' + res.playerId + (res.autoPaid ? '&autoPaid=1' : '');
   });
 
   $('createBtn').addEventListener('click', async () => {

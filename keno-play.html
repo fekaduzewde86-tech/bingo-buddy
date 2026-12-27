@@ -90,6 +90,7 @@
 <script>
   initI18n(); initTheme();
   const $ = id => document.getElementById(id);
+  if (new URLSearchParams(location.search).get('autoPaid') && $('msg')) $('msg').textContent = t('autoPaidWord');
   async function post(path, body) { const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }); return r.json(); }
   const q = new URLSearchParams(location.search);
   const code = (q.get('code') || '').toUpperCase(), pid = q.get('pid') || '', hostKey = q.get('hostKey') || '';

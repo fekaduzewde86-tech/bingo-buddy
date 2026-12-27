@@ -1,28 +1,46 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8">
+<html lang="en">
+<head>
+<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ሰባ ደረጃ ጌም ዞን — Join Aviator</title>
-<link rel="stylesheet" href="style.css"><link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon-192.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<title>Join Aviator — ሰባ ደረጃ ጌም ዞን</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#141e30">
-</head><body data-theme="midnight"><div class="app">
-  <div class="topbar"><a class="icon-btn" href="index.html" style="text-decoration:none;">🏠</a>
-    <div class="controls"><select id="themeSel" class="mini-select"><option value="midnight" data-i18n="thMidnight"></option><option value="gold" data-i18n="thGold"></option><option value="ethiopia" data-i18n="thEthiopia"></option></select>
-    <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button></div></div>
-  <div class="panel-box" id="accountBar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;"><span class="hint">👤</span></div>
-
-  <div class="panel-box">
-    <h2>✈️ <span data-i18n="aviatorGame">Aviator</span></h2>
-    <p class="hint" data-i18n="walletRequiredWord">Please log in with your wallet to play Aviator.</p>
-    <label>Room code<input id="codeInput" type="text" style="text-transform:uppercase;"></label>
-    <button class="btn" id="joinBtn">🚪 Join Room</button>
-    <p class="hint" id="joinMsg"></p>
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="topbar">
+    <a class="backlink" href="index.html" data-i18n="backHome"></a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <select id="themeSel" class="mini-select">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+    </div>
   </div>
 
   <div class="panel-box">
-    <h3>Open Aviator rooms</h3>
-    <ul class="plist" id="roomList" style="min-height:44px;"><li>…</li></ul>
-    <button class="btn off" id="refreshBtn">🔄 Refresh</button>
+    <h3 data-i18n="openGames"></h3>
+    <div id="gameList" class="gamelist"></div>
+    <p class="hint" id="noGames" data-i18n="noGames"></p>
+  </div>
+
+  <div class="panel-box">
+    <h2 data-i18n="joinTitle"></h2>
+    <p class="hint" data-i18n="walletRequiredWord">Please log in with your wallet to play Aviator.</p>
+    <label>
+      <span data-i18n="roomCodeLabel"></span>
+      <input id="codeInput" type="text" maxlength="5" placeholder="AB3K9" data-i18n-ph="codePh" style="text-transform:uppercase; letter-spacing:3px; text-align:center; font-size:20px; font-weight:800;">
+    </label>
+    <button class="btn" id="joinBtn" data-i18n="joinBtn"></button>
+    <p class="msg" id="joinMsg"></p>
   </div>
   <p class="fineprint" data-i18n="fineprint"></p>
 </div>
@@ -39,23 +57,30 @@
     const u = (typeof bbUser === 'function') ? bbUser() : null;
     const name = (u && u.name) || 'Player';
     const res = await post('/api/join', { code: (code || '').toUpperCase(), name, token });
-    if (res && res.playerId) location.href = 'aviator-play.html?code=' + code.toUpperCase() + '&pid=' + res.playerId;
+    if (res && res.playerId) location.href = 'aviator-play.html?code=' + code.toUpperCase() + '&pid=' + res.playerId + (res.autoPaid ? '&autoPaid=1' : '');
     else $('joinMsg').textContent = (res && (res.error === 'already-started' ? t('errAlreadyStarted') : res.error)) || t('errGeneric');
   }
   $('joinBtn').addEventListener('click', () => doJoin($('codeInput').value.trim()));
   async function loadRooms() {
-    $('roomList').innerHTML = '<li>…</li>';
     try {
       const r = await fetch('/api/lobby'); const d = await r.json();
       const rooms = (d.rooms || d || []).filter(x => x.game === 'aviator' && x.status === 'lobby');
-      $('roomList').innerHTML = rooms.length ? rooms.map(x =>
-        '<li><b>' + bbEsc(x.name || x.code) + '</b> · ✈️ ' + x.entryFee + ' ETB · 👥 ' + x.players +
-        ' <button class="btn off" style="float:right;padding:4px 12px;" data-code="' + bbEsc(x.code) + '">Join</button></li>').join('')
-        : '<li>' + t('noRoomsWord') + '</li>';
-      $('roomList').querySelectorAll('button[data-code]').forEach(b => b.addEventListener('click', () => doJoin(b.dataset.code)));
-    } catch (e) { $('roomList').innerHTML = '<li>' + t('errGeneric') + '</li>'; }
+      $('noGames').style.display = rooms.length ? 'none' : '';
+      $('gameList').innerHTML = rooms.map(x =>
+        '<button class="game-card" data-code="' + bbEsc(x.code) + '">' +
+          '<span class="gc-name">✈️ ' + bbEsc(x.name || x.code) + '</span>' +
+          '<span class="gc-meta">' + x.entryFee + ' ብር · ' + t('aviatorGame') + ' · ' +
+            t('playersCount').replace('{n}', x.players) + '</span>' +
+          '<span class="gc-status">' + t('waiting') + '</span>' +
+        '</button>').join('');
+    } catch (e) {}
   }
-  $('refreshBtn').addEventListener('click', loadRooms);
   loadRooms();
+  setInterval(loadRooms, 3000);
+  $('gameList').addEventListener('click', (e) => {
+    const card = e.target.closest('.game-card');
+    if (!card) return;
+    $('codeInput').value = card.dataset.code;
+  });
 </script>
 </body></html>

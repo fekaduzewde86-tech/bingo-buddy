@@ -103,7 +103,7 @@
         err.textContent = data.error === 'already-started' ? t('errGeneric') : t('errRoomNotFound');
         return;
       }
-      location.href = 'snake-play.html?code=' + code + '&pid=' + data.playerId;
+      location.href = 'snake-play.html?code=' + code + '&pid=' + data.playerId + (data.autoPaid ? '&autoPaid=1' : '');
     } catch (e) { err.textContent = t('errGeneric'); }
   });
 </script>

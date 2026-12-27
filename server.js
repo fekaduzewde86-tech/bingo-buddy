@@ -30,10 +30,11 @@ const PAYMENT = { telebirr: '0956202120', cbe: '1000187206158' };
 
 /* ---------- accounts + shared wallet (all 3 games) ---------- */
 const ADMIN_KEY = process.env.WALLET_ADMIN_KEY || 'bingo-admin-2026'; // set WALLET_ADMIN_KEY env in Render for real money
-const DATA_FILE = path.join(__dirname, 'wallet-data.json');
+const DATA_FILE = process.env.WALLET_DATA_FILE || path.join(__dirname, 'wallet-data.json');
 let usersByPhone = new Map(); let deposits = [];
 function saveData() { try { fs.writeFileSync(DATA_FILE, JSON.stringify({ users: [...usersByPhone.values()], deposits })); } catch (e) {} }
 function loadData() { try { const d = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); (d.users || []).forEach(u => usersByPhone.set(u.phone, u)); deposits = d.deposits || []; } catch (e) {} }
+try { fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true }); } catch (e) {}
 loadData();
 const usedRefs = new Set(deposits.filter(d => d.ref).map(d => d.ref));
 function normalizeRef(r) { return String(r || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32); }
@@ -755,7 +756,20 @@ async function apiPost(u, req, res) {
     if (room.status !== 'lobby') return send(res, 400, { error: 'already-started' });
     const player = { id: key().slice(0, 10), name, cards: null, paid: false, claimed: false, tipPaid: false, tipClaimed: false, score: 0, lines: 0, finished: false, finishedAt: 0, userId: linkedUser ? linkedUser.id : null, walletPaid: false };
     room.players.push(player);
-    return send(res, 200, { playerId: player.id, room: publicRoom(room, player.id) });
+    // v52 automatic deduction: logged-in player with enough balance is charged the entry fee instantly on join (duel games pool/billiards/checkers: only first 2 paid slots auto-charge; watchers keep manual pay)
+    let autoPaid = false;
+    if (linkedUser && room.entryFee > 0 && (linkedUser.balance || 0) >= room.entryFee) {
+      const duelGame = (room.game === 'pool' || room.game === 'billiards' || room.game === 'checkers');
+      const paidCount = room.players.filter(x => x.paid).length;
+      if (!duelGame || paidCount < 2) {
+        linkedUser.balance -= room.entryFee;
+        addLedger(linkedUser, 'entry', -room.entryFee, 'Room ' + room.code + ' (auto)');
+        player.paid = true; player.walletPaid = true; player.claimed = true; player.autoPaid = true;
+        autoPaid = true;
+        saveData();
+      }
+    }
+    return send(res, 200, { playerId: player.id, autoPaid, balance: linkedUser ? (linkedUser.balance || 0) : 0, room: publicRoom(room, player.id) });
   }
   if (p === '/api/start') {
     if (room.hostKey !== body.hostKey) return send(res, 403, { error: 'bad-host' });
