@@ -226,12 +226,10 @@ function ballName(id) { return id === 0 ? t('whiteBallWord') : id === 1 ? t('yel
     const cue = balls.find(b => b.id === 0);
     if (!cue) return;
     const p = pointerTable(e);
-    if (Math.hypot(p.x - cue.x, p.y - cue.y) < 2) return;
-    if (aimDrag && Math.hypot(aimDrag.x - cue.x, aimDrag.y - cue.y) > 2) {
-      const dAng = Math.atan2(p.y - cue.y, p.x - cue.x) - Math.atan2(aimDrag.y - cue.y, aimDrag.x - cue.x);
-      aimAngle = aimDrag.a + Math.atan2(Math.sin(dAng), Math.cos(dAng));
-    } else {
-      aimAngle = Math.atan2(p.y - cue.y, p.x - cue.x);
+    if (aimDrag) {
+      const mdx = p.x - aimDrag.x, mdy = p.y - aimDrag.y;
+      aimAngle += (-Math.sin(aimAngle) * mdx + Math.cos(aimAngle) * mdy) * 0.012;
+      aimDrag.x = p.x; aimDrag.y = p.y;
     }
     draw(balls, true);
   });
