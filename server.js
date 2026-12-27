@@ -31,12 +31,67 @@ const PAYMENT = { telebirr: '0956202120', cbe: '1000187206158' };
 /* ---------- accounts + shared wallet (all 3 games) ---------- */
 const ADMIN_KEY = process.env.WALLET_ADMIN_KEY || 'bingo-admin-2026'; // set WALLET_ADMIN_KEY env in Render for real money
 const DATA_FILE = process.env.WALLET_DATA_FILE || path.join(__dirname, 'wallet-data.json');
+// v54 external wallet storage (survives Render redeploys even without a paid disk):
+// set WALLET_STORE_URL to a REST JSON endpoint that accepts GET/PUT of the wallet JSON
+// (e.g. JSONBin: https://api.jsonbin.io/v3/b/YOUR_BIN_ID) and WALLET_STORE_KEY to its access key.
+const STORE_URL_RAW = process.env.WALLET_STORE_URL || '';
+const STORE_URL = (STORE_URL_RAW && typeof fetch === 'function') ? STORE_URL_RAW : '';
+const STORE_KEY = process.env.WALLET_STORE_KEY || '';
+if (STORE_URL_RAW && !STORE_URL) console.log('WALLET_STORE_URL set but fetch unavailable - using local file');
 let usersByPhone = new Map(); let deposits = [];
-function saveData() { try { fs.writeFileSync(DATA_FILE, JSON.stringify({ users: [...usersByPhone.values()], deposits })); } catch (e) {} }
-function loadData() { try { const d = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); (d.users || []).forEach(u => usersByPhone.set(u.phone, u)); deposits = d.deposits || []; } catch (e) {} }
+const usedRefs = new Set();
+function walletSnapshot() { return { users: [...usersByPhone.values()], deposits }; }
+function applyWalletData(d) {
+  if (!d || typeof d !== 'object') return;
+  usersByPhone = new Map((d.users || []).map(u => [u.phone, u]));
+  deposits = d.deposits || [];
+  usedRefs.clear();
+  deposits.filter(x => x.ref).forEach(x => usedRefs.add(x.ref));
+}
+let remoteSaveTimer = null, remoteSaving = false, remoteDirty = false;
+async function flushRemoteSave() {
+  if (remoteSaving || !remoteDirty) return;
+  remoteSaving = true; remoteDirty = false;
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (STORE_KEY) { headers['X-Access-Key'] = STORE_KEY; headers['Authorization'] = 'Bearer ' + STORE_KEY; }
+    const r = await fetch(STORE_URL, { method: 'PUT', headers, body: JSON.stringify(walletSnapshot()) });
+    if (!r.ok) { remoteDirty = true; console.log('wallet store PUT failed:', r.status); }
+  } catch (e) { remoteDirty = true; console.log('wallet store PUT error:', e.message); }
+  remoteSaving = false;
+  if (remoteDirty) scheduleRemoteSave();
+}
+function scheduleRemoteSave() {
+  if (!STORE_URL) return;
+  remoteDirty = true;
+  if (remoteSaving) return;
+  clearTimeout(remoteSaveTimer);
+  remoteSaveTimer = setTimeout(flushRemoteSave, 700);
+}
+function saveData() {
+  try { fs.writeFileSync(DATA_FILE, JSON.stringify(walletSnapshot())); } catch (e) {}
+  scheduleRemoteSave();
+}
+function loadData() { try { applyWalletData(JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'))); } catch (e) {} }
+async function loadRemoteData() {
+  try {
+    const headers = {};
+    if (STORE_KEY) { headers['X-Access-Key'] = STORE_KEY; headers['Authorization'] = 'Bearer ' + STORE_KEY; }
+    const r = await fetch(STORE_URL, { headers });
+    if (!r.ok) { console.log('wallet store GET failed:', r.status, '- falling back to local file'); return; }
+    const j = await r.json().catch(() => null);
+    const rec = (j && typeof j === 'object' && j.record && typeof j.record === 'object') ? j.record : j;
+    if (rec && (Array.isArray(rec.users) || Array.isArray(rec.deposits))) {
+      applyWalletData(rec);
+      console.log('wallet loaded from external store, users:', usersByPhone.size, 'deposits:', deposits.length);
+    } else {
+      console.log('wallet store empty/new - starting fresh, saving initial snapshot');
+      scheduleRemoteSave();
+    }
+  } catch (e) { console.log('wallet store GET error:', e.message, '- falling back to local file'); }
+}
 try { fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true }); } catch (e) {}
 loadData();
-const usedRefs = new Set(deposits.filter(d => d.ref).map(d => d.ref));
 function normalizeRef(r) { return String(r || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32); }
 function parsePaymentText(text) {
   const t = String(text || '');
@@ -570,6 +625,9 @@ async function apiGet(u, res) {
     if (u.searchParams.get('adminKey') !== ADMIN_KEY) return send(res, 403, { error: 'bad-admin' });
     const list = deposits.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 50).map(d => { const u = [...usersByPhone.values()].find(x => x.id === d.userId); return Object.assign({}, d, { userName: u ? u.name : '?', phone: u ? u.phone : '?', img: d.status === 'pending' ? (d.img || null) : null }); });
     return send(res, 200, { deposits: list });
+  }
+  if (u.pathname === '/api/healthz') {
+    return send(res, 200, { ok: true, version: 'v54', store: STORE_URL ? 'remote' : 'file', dataFile: STORE_URL ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length });
   }
   if (u.pathname === '/api/lobby') {
     const list = [...rooms.values()]
@@ -1117,4 +1175,11 @@ setInterval(() => {
   for (const [code, r] of rooms) if (r.createdAt < cutoff) rooms.delete(code);
 }, 60000);
 
-server.listen(PORT, '0.0.0.0', () => console.log('ሰባ ደረጃ ጌም ዞን running on http://0.0.0.0:' + PORT));
+function startServer() {
+  server.listen(PORT, '0.0.0.0', () => console.log('ሰባ ደረጃ ጌም ዞን running on http://0.0.0.0:' + PORT + (STORE_URL ? ' [external wallet store]' : '')));
+}
+if (STORE_URL) {
+  Promise.race([loadRemoteData(), new Promise(r => setTimeout(r, 9000))]).then(startServer, startServer);
+} else {
+  startServer();
+}
