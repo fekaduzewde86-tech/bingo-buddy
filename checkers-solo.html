@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ዳማ Checkers Solo — Bingo &amp; Blocks Arena</title>
+<title>ዳማ Checkers Solo — ሰባ ደረጃ ጌም ዞን</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -39,6 +39,7 @@
     <button class="btn" id="newBtn" data-i18n="playAgain" style="max-width:260px;margin:4px auto 0;"></button>
   </div>
 
+  <p class="hint center">💰 <span data-i18n="freePracticeWord">Free practice</span> · <a href="checkers-host.html?mode=solo" data-i18n="paidSoloWord" style="color:var(--accent);font-weight:800;">Paid Solo vs CPU (win 50%) →</a></p>
   <p class="fineprint" data-i18n="fineprint"></p>
 </div>
 
@@ -103,7 +104,7 @@
     aiBusy = true;
     render();
     setTimeout(() => {
-      const m = Checkers.aiBestMove(board, 'black', mustPiece, 4);
+      const m = Checkers.aiBestMove(board, 'black', mustPiece, 6);
       aiBusy = false;
       if (!m) { finish('red'); return; }
       if (m.capture) captured.black++;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Block Blast Solo — Bingo &amp; Blocks Arena</title>
+<title>Block Blast Solo — ሰባ ደረጃ ጌም ዞን</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -18,7 +18,6 @@
       <a class="bb-iconbtn" href="index.html">🏠</a>
       <select id="modeSel" class="bb-title">
         <option value="falling" data-i18n="bbFallingMode">🧱 Falling (50) ▾</option>
-        <option value="classic" data-i18n="bbClassicMode">🧩 Classic 8×8 (50) ▾</option>
       </select>
       <button class="bb-iconbtn" id="gearBtn">⚙️</button>
       <select id="themeSel" class="mini-select" style="display:none">
@@ -30,7 +29,7 @@
 
     <div class="bb-row">
       <a class="bb-pill" href="block.html" data-i18n="bbMenu">← Menu</a>
-      <button class="bb-pill grow" id="modeToggle">⇄ 🧩 Classic 8×8 (50)</button>
+      <button class="bb-pill grow" id="modeToggle" style="display:none;">⇄</button>
       <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
       <button class="bb-pill" id="langBtn" data-i18n="langBtn">አማርኛ</button>
       <button class="bb-iconbtn" id="pauseBtn" style="width:42px;height:42px;">⏸</button>
@@ -210,7 +209,7 @@
   });
 
   loadBal();
-  startGame(new URLSearchParams(location.search).get('mode') === 'classic' ? 'classic' : 'falling');
+  startGame('falling');
 </script>
 </body>
 </html>

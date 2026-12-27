@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Bingo &amp; Blocks Arena — Games & Wallet</title>
+<title>ሰባ ደረጃ ጌም ዞን — Games & Wallet</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
-<body data-theme="midnight">
+<body class="home" data-theme="midnight">
 <div class="app">
   <div class="topbar">
     <div class="spacer"></div>
@@ -31,8 +31,8 @@
   </div>
 
   <div class="hero">
-    <div class="logo">BINGO <span>&amp; BLOCKS</span></div>
-    <div style="font-weight:900;letter-spacing:6px;font-size:13px;opacity:.85;margin-top:1px;">ARENA</div>
+    <div class="logo">ሰባ <span>ደረጃ</span></div>
+    <div style="font-weight:900;letter-spacing:6px;font-size:13px;opacity:.85;margin-top:1px;">GAME ZONE</div>
     <p class="tagline" data-i18n="tagline"></p>
   </div>
 
@@ -53,12 +53,6 @@
       <a class="btn off" href="block-join.html" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
     </div>
 
-    <p style="font-weight:900;font-size:18px;margin:14px 0 6px;" data-i18n="classicGame">🧩 Block Classic 8×8</p>
-    <div class="mode-row">
-      <a class="btn" href="block-solo.html?mode=classic" data-i18n="playFree" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="block-host.html?mode=classic" data-i18n="hostShort" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="block-join.html" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
-    </div>
     <p style="font-weight:900;font-size:18px;margin:14px 0 6px;" data-i18n="snakeGame">🐍 Snake</p>
     <div class="mode-row">
       <a class="btn" href="snake-solo.html" data-i18n="playFree" style="text-decoration:none;text-align:center;"></a>
@@ -93,12 +87,13 @@
 
   <p class="hint" id="installHelp" hidden></p>
 
+  <p class="fineprint" data-i18n="fineprint"></p>
+
   <div class="qrbox">
-    <img id="appQr" class="qr" alt="QR" hidden>
+    <img id="appQr" class="qr" src="qr-join.png" alt="QR code - scan to open">
     <p class="hint" data-i18n="scanToOpen"></p>
   </div>
 
-  <p class="fineprint" data-i18n="fineprint"></p>
 </div>
 
 <div class="overlay" id="howtoOverlay">
@@ -111,18 +106,17 @@
     <p data-i18n="howto5"></p>
     <p data-i18n="howto6"></p>
     <p>🧱 <b>Block Falling</b> — slide ◀ ▶, rotate ⟳, drop ⬇. Goal: 50 lines.</p>
-    <p>🧩 <b>Block Classic 8×8</b> — tap shape, tap board to place (tap again to rotate). Goal: 50 lines.</p>
     <p>🐍 <b>Snake</b> — swipe or ◀▲▼▶ buttons. Eat foods, grow longer. Goal: 25 foods.</p>
     <p>♟ <b>ዳማ (Checkers)</b> — 1v1. Tap a red piece, tap a green dot to move; jump over black to capture. Capture all pieces (or block every move) to win.</p>
     <p>🎱 <b>Pool 8-Ball</b> — 1v1. Drag to aim, set power, Shoot. Pocket your group (solids or stripes), then the 8-ball last to win.</p>
-    <p>🎱 <b>Billiards (Carom)</b> — 1v1. Hit the red ball AND your opponent's cue ball in one shot for 1 point. First to the goal points wins.</p>
+    <p>🎱 <b>Billiards (Carom)</b> — 1v1. Make all 3 balls touch in one shot (any order) for 1 point. First to the goal points wins.</p>
     <p data-i18n="blockRules"></p>
   </div>
   <button class="btn" id="howtoClose" style="max-width:260px">✕</button>
 </div>
 
 <div class="overlay" id="installOverlay">
-  <h2 data-i18n="installTitle">📲 Install Bingo &amp; Blocks Arena</h2>
+  <h2 data-i18n="installTitle">📲 Install ሰባ ደረጃ ጌም ዞን</h2>
   <div class="howto-body" id="installSteps"></div>
   <button class="btn" id="installClose" style="max-width:260px">✕</button>
 </div>

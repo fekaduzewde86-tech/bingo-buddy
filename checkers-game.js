@@ -90,21 +90,38 @@
     if (!legalMoves(board, sideToMove, mustPiece).length) return other(sideToMove);
     return null;
   }
-  function evaluate(board, side) {
+function evaluate(board, side) {
     let s = 0;
     for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
       const p = board[r][c]; if (!p) continue;
-      let v = isKing(p) ? 300 : 100;
-      if (!isKing(p)) v += (sideOf(p) === 'red' ? (7 - r) : r) * 6; // advancement
-      if (c >= 2 && c <= 5 && r >= 2 && r <= 5) v += 8; // centre
-      s += sideOf(p) === side ? v : -v;
+      const mine = sideOf(p) === side;
+      let v;
+      if (isKing(p)) v = 190;
+      else {
+        v = 100;
+        const adv = mine ? (sideOf(p) === 'red' ? (7 - r) : r) : (sideOf(p) === 'red' ? (7 - r) : r);
+        v += adv * 5; // advancement pushes toward promotion
+        // back-rank defence: keep the home row guarded for as long as useful
+        if (sideOf(p) === 'red' && r === 7) v += 10;
+        if (sideOf(p) === 'black' && r === 0) v += 10;
+        if (c >= 2 && c <= 5 && r >= 2 && r <= 5) v += 7; // centre control
+      }
+      s += mine ? v : -v;
     }
+    // mobility: more legal moves is worth points (computed at the leaf only)
+    const oppSide = other(side);
+    s += (legalMoves(board, side, null).length - legalMoves(board, oppSide, null).length) * 3;
     return s;
   }
-  function search(board, turn, mustPiece, depth, alpha, beta, rootSide) {
+    function search(board, turn, mustPiece, depth, alpha, beta, rootSide) {
     const w = winnerOf(board, turn, mustPiece);
     if (w) return w === rootSide ? 100000 - (10 - depth) : -100000 + (10 - depth);
-    if (depth <= 0) return evaluate(board, rootSide);
+    if (depth <= 0) {
+      // capture extension: tactical sequences are always searched to their end
+      const capsNow = allCaptures(board, turn);
+      if (!mustPiece && capsNow.length) return search(board, turn, mustPiece, 1, alpha, beta, rootSide);
+      return evaluate(board, rootSide);
+    }
     const moves = legalMoves(board, turn, mustPiece);
     // order captures first for better pruning
     moves.sort((a, b) => (b.capture ? 1 : 0) - (a.capture ? 1 : 0));
@@ -133,7 +150,7 @@
     const moves = legalMoves(board, side, mustPiece);
     if (!moves.length) return null;
     if (moves.length === 1) return moves[0];
-    const d = depth || 4;
+    const d = depth || 6;
     let best = null, bestV = -Infinity;
     for (const m of moves) {
       const res = applyMove(board, m);

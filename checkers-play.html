@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ዳማ Checkers — Bingo &amp; Blocks Arena</title>
+<title>ዳማ Checkers — ሰባ ደረጃ ጌም ዞን</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -232,6 +232,7 @@
         const own = duel && sd ? Checkers.countPieces(duel.board, sd) : 0;
         return '<li>' + sideIcon(sd) + ' ' + escapeHtml(p.name) + ' · ' + t('capturedWord') + ' ' + cap + ' · ' + own + (p.paid ? ' ✓' : '') + '</li>';
       }).join('');
+      if (duel && rm.duelMode === 'solo') $('scoreList').innerHTML += '<li>⚫ CPU · ' + t('capturedWord') + ' ' + (duel.captured.black || 0) + '</li>';
       if (rm.winner) {
         const mine = rm.winner.playerId === pid;
         $('resTitle').textContent = mine ? t('youWon') : '🏁 ' + t('winnerIs').replace('{name}', rm.winner.name);
