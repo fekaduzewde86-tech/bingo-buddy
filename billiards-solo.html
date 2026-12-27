@@ -242,12 +242,12 @@ function ballName(id) { return id === 0 ? t('whiteBallWord') : id === 1 ? t('yel
       const mdx = p.x - aimDrag.x, mdy = p.y - aimDrag.y;
       aimAngle += (-Math.sin(aimAngle) * mdx + Math.cos(aimAngle) * mdy) * 0.012;
       aimDrag.x = p.x; aimDrag.y = p.y;
-      const pullU = -((p.x - (aimDrag.sx ?? p.x)) * Math.cos(aimAngle) + (p.y - (aimDrag.sy ?? p.y)) * Math.sin(aimAngle)); aimPullPx = Math.max(0, Math.min(18, pullU)) * 7;
+      const pullU = -((p.x - (aimDrag.sx ?? p.x)) * Math.cos(aimAngle) + (p.y - (aimDrag.sy ?? p.y)) * Math.sin(aimAngle)); aimPullPx = Math.min(120, Math.max(0, pullU) * 12);
     }
     draw(balls, true);
   });
   CV.addEventListener('pointerdown', e => { if (!over && turn === 'me' && !animating) { e.preventDefault(); CV.setPointerCapture(e.pointerId); const p0 = pointerTable(e); aimDrag = { x: p0.x, y: p0.y, sx: p0.x, sy: p0.y, a: aimAngle }; aimPullPx = 0; } });
-  CV.addEventListener('pointerup', () => { const wasPull = aimPullPx; aimDrag = null; if (wasPull >= 56) playerShoot(); });
+  CV.addEventListener('pointerup', () => { const wasPull = aimPullPx; aimDrag = null; if (wasPull >= 20) playerShoot(); });
   CV.addEventListener('pointercancel', () => { aimDrag = null; });
   $('powerRange').addEventListener('input', e => { $('powerVal').textContent = e.target.value; });
   function bindFine(id, dir) {
