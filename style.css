@@ -304,3 +304,10 @@ html, body { overscroll-behavior:none; }
 .pool-canvas { width:100%; height:auto; display:block; border:4px solid #5b3a1a; border-radius:14px; box-shadow:0 10px 26px rgba(0,0,0,.45); touch-action:none; background:#5b3a1a; }
 .pool-power { display:flex; align-items:center; gap:10px; max-width:420px; margin:10px auto 4px; font-weight:900; font-size:15px; }
 .pool-power input[type=range] { flex:1; min-height:44px; accent-color:#e74c3c; }
+
+/* home page: compact fit so all games + QR sit nicely on one page */
+body.home .hero { padding:8px 0 2px; }
+body.home .hero .logo { font-size:clamp(22px,7vw,34px); }
+body.home .panel-box { padding:12px; gap:8px; }
+body.home .qrbox { margin-bottom:12px; }
+body.home .qr { width:190px; height:190px; }
