@@ -234,7 +234,7 @@ function drawBall(id, x, y) {
     draw(viewBalls, true);
   });
   CV.addEventListener('pointerdown', e => { if (aimingNow()) { e.preventDefault(); CV.setPointerCapture(e.pointerId); const p0 = pointerTable(e); aimDrag = { x: p0.x, y: p0.y, sx: p0.x, sy: p0.y, a: aimAngle }; aimPullPx = 0; } });
-  CV.addEventListener('pointerup', () => { aimDrag = null; });
+  CV.addEventListener('pointerup', () => { const wasPull = aimPullPx; aimDrag = null; if (wasPull >= 56 && aimingNow()) $('shootBtn').click(); });
   CV.addEventListener('pointercancel', () => { aimDrag = null; });
   $('powerRange').addEventListener('input', e => { $('powerVal').textContent = e.target.value; });
   function bindFine(id, dir) {
