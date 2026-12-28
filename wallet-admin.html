@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Verify Deposits — Host</title>
+<title>Admin — Deposits & Withdrawals</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -27,25 +27,32 @@
   </div>
 
   <div class="panel-box">
-    <h3 data-i18n="hostVerifyDeposits"></h3>
+    <h3 data-i18n="hostVerifyDeposits">Admin Panel</h3>
     <label><span>Admin Key</span><input id="adminKey" type="password" placeholder="••••••••"></label>
     <button class="btn" id="loadBtn">Load</button>
-    <p class="hint" style="margin-top:8px;">Only the host/verifier should open this page. Check the money really arrived in Telebirr/CBE before tapping ✓.</p>
+    <p class="hint" style="margin-top:8px;">Only the host/admin should open this page.</p>
     <p class="msg" id="msg" style="color:#e74c3c;"></p>
   </div>
 
+  <div class="panel-box" id="withdrawPanel" hidden>
+    <h3>💸 Pending Withdrawals (ገንዘብ የሚወስዱ)</h3>
+    <ul class="plist" id="wPendingList"></ul>
+    <h3 style="margin-top:12px;">Recent Withdrawals</h3>
+    <ul class="plist" id="wRecentList"></ul>
+  </div>
+
   <div class="panel-box">
-    <h3>⚡ Auto-verify by SMS</h3>
+    <h3>⚡ Auto-verify Deposit by SMS</h3>
     <p class="hint">Paste the Telebirr/CBE payment SMS here — the system matches amount + transaction code and credits by itself.</p>
-    <textarea id="smsText" rows="4" style="width:100%;padding:10px;border-radius:10px;background:var(--input-bg);color:var(--text);border:1px solid var(--panel-border);font-family:inherit;" placeholder="You have received ETB 50.00 ... Ref: FT..."></textarea>
+    <textarea id="smsText" rows="4" style="width:100%;padding:10px;border-radius:10px;background:var(--input-bg);color:var(--text);border:1px solid var(--panel-border);font-family:inherit;box-sizing:border-box;" placeholder="You have received ETB 50.00 ... Ref: FT..."></textarea>
     <button class="btn" id="autoBtn">⚡ Auto-match & Credit</button>
     <p class="msg" id="autoMsg" style="font-weight:800;"></p>
   </div>
 
   <div class="panel-box" id="listPanel" hidden>
-    <h3>⏳ Pending</h3>
+    <h3>⏳ Pending Deposits</h3>
     <ul class="plist" id="pendingList"></ul>
-    <h3 style="margin-top:12px;">Recent</h3>
+    <h3 style="margin-top:12px;">Recent Deposits</h3>
     <ul class="plist" id="recentList"></ul>
   </div>
 </div>
@@ -67,10 +74,23 @@
       sessionStorage.setItem('bb-admin', key());
       const d = await r.json();
       $('listPanel').hidden = false;
+      $('withdrawPanel').hidden = false;
+
+      const wRow = x => '<li>' +
+        '<b>' + x.amount + ' Birr</b> · ' + bbEsc((x.method || '').toUpperCase()) +
+        '<br>👤 ' + bbEsc(x.accountName || x.userName) + ' · <b>' + bbEsc(x.account) + '</b>' +
+        ' <button class="mini-btn w-copy-btn" data-acc="' + bbEsc(x.account) + '">📋 Copy</button>' +
+        '<br>Status: <b>' + bbEsc(x.status) + '</b>' +
+        (x.status === 'pending' ? ' <button class="verify-btn w-act-btn" data-id="' + x.id + '" data-ok="1">✓ Paid</button> <button class="verify-btn w-act-btn" data-id="' + x.id + '" data-ok="0">✗ Reject (Refund)</button>' : '') +
+        '</li>';
+      const wList = d.withdrawals || [];
+      $('wPendingList').innerHTML = wList.filter(x => x.status === 'pending').map(wRow).join('') || '<li>—</li>';
+      $('wRecentList').innerHTML = wList.filter(x => x.status !== 'pending').map(wRow).join('') || '<li>—</li>';
+
       const row = x => '<li>' + bbEsc(x.userName) + ' · ' + bbEsc(x.phone) + ' · <b>' + x.amount + ' Birr</b> · ' + x.status + (x.ref ? ' · ' + bbEsc(x.ref) : '') + (x.mismatch ? ' <b style="color:#e74c3c;">⚠️ mismatch</b>' : '') + (x.img ? '<br><img src="' + x.img + '" style="max-width:100%;border-radius:8px;margin-top:6px;">' : '') +
-        (x.status === 'pending' ? ' <button class="verify-btn" data-id="' + x.id + '" data-ok="1">✓ Credit</button> <button class="verify-btn" data-id="' + x.id + '" data-ok="0">✗ Reject</button>' : '') + '</li>';
-      $('pendingList').innerHTML = d.deposits.filter(x => x.status === 'pending').map(row).join('') || '<li>—</li>';
-      $('recentList').innerHTML = d.deposits.filter(x => x.status !== 'pending').map(row).join('') || '<li>—</li>';
+        (x.status === 'pending' ? ' <button class="verify-btn d-act-btn" data-id="' + x.id + '" data-ok="1">✓ Credit</button> <button class="verify-btn d-act-btn" data-id="' + x.id + '" data-ok="0">✗ Reject</button>' : '') + '</li>';
+      $('pendingList').innerHTML = (d.deposits || []).filter(x => x.status === 'pending').map(row).join('') || '<li>—</li>';
+      $('recentList').innerHTML = (d.deposits || []).filter(x => x.status !== 'pending').map(row).join('') || '<li>—</li>';
     } catch (e) { $('msg').textContent = t('errGeneric'); }
   }
   $('loadBtn').addEventListener('click', load);
@@ -78,8 +98,7 @@
   if (key()) load();
 
   $('autoBtn').addEventListener('click', async () => {
-    $('autoMsg').style.color = '';
-    $('autoMsg').textContent = '';
+    $('autoMsg').style.color = ''; $('autoMsg').textContent = '';
     try {
       const r = await fetch('/api/auto-match', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ adminKey: key(), text: $('smsText').value }) });
       const d = await r.json();
@@ -87,8 +106,26 @@
       else { $('autoMsg').style.color = '#e74c3c'; $('autoMsg').textContent = 'No match (' + (d.reason || '') + ') — parsed: ' + (d.parsed ? (d.parsed.amount || '?') + ' Birr · ' + (d.parsed.ref || 'no-code') : ''); }
     } catch (e) { $('autoMsg').textContent = t('errGeneric'); }
   });
+
+  $('withdrawPanel').addEventListener('click', async e => {
+    const cBtn = e.target.closest('.w-copy-btn');
+    if (cBtn) {
+      await bbCopyText(cBtn.dataset.acc);
+      cBtn.textContent = '✓ Copied';
+      setTimeout(() => { cBtn.textContent = '📋 Copy'; }, 1500);
+      return;
+    }
+    const b = e.target.closest('.w-act-btn');
+    if (!b) return;
+    await fetch('/api/withdraw-verify', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adminKey: key(), id: b.dataset.id, approve: b.dataset.ok === '1' })
+    });
+    load();
+  });
+
   $('listPanel').addEventListener('click', async e => {
-    const b = e.target.closest('.verify-btn');
+    const b = e.target.closest('.d-act-btn');
     if (!b) return;
     await fetch('/api/deposit-verify', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
