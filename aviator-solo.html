@@ -14,11 +14,11 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   body, html {
     margin: 0; padding: 0;
-    width: 100%; height: 100%;
+    width: 100%; height: 100vh;
     background: #0e0f12 !important;
     color: #ffffff;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    overflow-x: hidden;
+    overflow: hidden;
   }
   .spribe-container {
     max-width: 480px;
@@ -26,7 +26,7 @@
     height: 100vh;
     display: flex;
     flex-direction: column;
-    padding: 6px 10px;
+    padding: 4px 8px 8px;
     justify-content: space-between;
   }
   
@@ -35,61 +35,60 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 42px;
+    height: 36px;
   }
   .logo-box {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
   }
   .avi-orb {
-    width: 26px; height: 26px;
+    width: 22px; height: 22px;
     border-radius: 50%;
     background: radial-gradient(circle at 35% 35%, #c084fc 0%, #7c3aed 70%, #4c1d95 100%);
-    box-shadow: 0 0 10px rgba(168, 85, 247, 0.6);
+    box-shadow: 0 0 8px rgba(168, 85, 247, 0.6);
   }
   .avi-logo-text {
-    font-size: 22px;
+    font-size: 19px;
     font-weight: 900;
     font-style: italic;
     color: #e11d48;
-    letter-spacing: 0.5px;
   }
   .header-right {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
   }
   .bal-tag {
-    font-size: 15px;
+    font-size: 13px;
     font-weight: 800;
     color: #ffffff;
     text-decoration: none;
     background: #1b1d24;
-    padding: 6px 12px;
-    border-radius: 18px;
+    padding: 4px 10px;
+    border-radius: 14px;
     border: 1px solid rgba(255,255,255,0.08);
   }
   .menu-burger {
-    font-size: 20px;
+    font-size: 18px;
     color: #94a3b8;
-    cursor: pointer;
+    text-decoration: none;
   }
 
   /* Multiplier History Strip */
   .history-row {
     display: flex;
-    gap: 6px;
+    gap: 5px;
     overflow-x: auto;
-    padding: 4px 0 6px;
+    padding: 2px 0 4px;
     scrollbar-width: none;
   }
   .history-row::-webkit-scrollbar { display: none; }
   .h-pill {
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 900;
-    padding: 3px 8px;
-    border-radius: 10px;
+    padding: 2px 6px;
+    border-radius: 8px;
     white-space: nowrap;
     background: #1b1d24;
   }
@@ -97,13 +96,13 @@
   .hp-purple { color: #c084fc; }
   .hp-pink { color: #f43f5e; }
 
-  /* Runway Screen (Radar Sunburst) */
+  /* Runway Screen (Compact Fit) */
   .runway-card {
     position: relative;
     width: 100%;
-    height: 220px;
+    height: 160px;
     background: #000000;
-    border-radius: 18px;
+    border-radius: 14px;
     border: 1px solid rgba(255,255,255,0.06);
     overflow: hidden;
     display: flex;
@@ -122,54 +121,53 @@
     pointer-events: none;
   }
   .big-mult {
-    font-size: 58px;
+    font-size: 46px;
     font-weight: 900;
     color: #ffffff;
     letter-spacing: 1px;
-    text-shadow: 0 4px 20px rgba(0,0,0,0.9);
+    text-shadow: 0 4px 15px rgba(0,0,0,0.9);
+    line-height: 1.1;
   }
   .big-mult.crashed {
     color: #e11d48;
     animation: shake 0.35s ease;
   }
   .flew-sub {
-    font-size: 17px;
+    font-size: 15px;
     font-weight: 900;
     color: #e11d48;
-    letter-spacing: 2px;
+    letter-spacing: 1.5px;
     text-transform: uppercase;
   }
   @keyframes shake {
     0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-5px); }
-    75% { transform: translateX(5px); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
   }
 
-  /* Bet Card (Spribe Exact Box) */
+  /* Bet Card */
   .bet-box {
     background: #1b1d24;
-    border-radius: 18px;
+    border-radius: 14px;
     border: 1px solid rgba(255,255,255,0.07);
-    padding: 10px 12px;
-    margin-top: 6px;
+    padding: 8px 10px;
   }
   
-  /* Tabs: Bet / Auto */
   .tab-toggle-bar {
     display: flex;
     background: #121318;
-    border-radius: 16px;
-    padding: 3px;
-    width: 160px;
-    margin: 0 auto 10px;
+    border-radius: 12px;
+    padding: 2px;
+    width: 140px;
+    margin: 0 auto 6px;
   }
   .tab-item {
     flex: 1;
     text-align: center;
-    font-size: 13px;
+    font-size: 11px;
     font-weight: 800;
-    padding: 4px 0;
-    border-radius: 14px;
+    padding: 3px 0;
+    border-radius: 10px;
     color: #94a3b8;
     cursor: pointer;
   }
@@ -178,31 +176,29 @@
     color: #ffffff;
   }
 
-  /* Two Column Action Row */
   .action-grid {
     display: grid;
     grid-template-columns: 1fr 1.25fr;
-    gap: 12px;
+    gap: 8px;
     align-items: center;
   }
   
-  /* Amount Control & Quick Chips */
   .amount-stepper {
     display: flex;
     align-items: center;
     justify-content: space-between;
     background: #121318;
-    border-radius: 20px;
-    padding: 3px;
+    border-radius: 14px;
+    padding: 2px;
     border: 1px solid rgba(255,255,255,0.06);
   }
   .step-circle-btn {
-    width: 32px; height: 32px;
+    width: 28px; height: 28px;
     border-radius: 50%;
     background: #2c313d;
     border: none;
     color: #fff;
-    font-size: 18px;
+    font-size: 16px;
     font-weight: 900;
     cursor: pointer;
     display: flex;
@@ -210,38 +206,37 @@
     justify-content: center;
   }
   .step-input {
-    width: 60px;
+    width: 50px;
     background: transparent;
     border: none;
     color: #ffffff;
-    font-size: 17px;
+    font-size: 15px;
     font-weight: 900;
     text-align: center;
     outline: none;
   }
   .chips-2x2 {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    margin-top: 6px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    margin-top: 5px;
   }
   .chip-btn {
     background: #121318;
     border: 1px solid rgba(255,255,255,0.06);
-    border-radius: 12px;
+    border-radius: 8px;
     color: #94a3b8;
-    font-size: 13px;
+    font-size: 11px;
     font-weight: 800;
-    padding: 6px 0;
+    padding: 4px 0;
     cursor: pointer;
   }
   .chip-btn:active { background: #2c313d; color: #fff; }
 
-  /* Giant Green BET / Orange CASHOUT Button */
   .giant-btn {
     width: 100%;
-    height: 82px;
-    border-radius: 16px;
+    height: 64px;
+    border-radius: 12px;
     border: none;
     cursor: pointer;
     font-weight: 900;
@@ -249,7 +244,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.4);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.4);
     transition: transform 0.1s;
   }
   .giant-btn:active { transform: scale(0.98); }
@@ -262,66 +257,63 @@
     color: #111827;
     animation: pulse 1s infinite alternate;
   }
-  .g-text-main { font-size: 21px; letter-spacing: 0.5px; }
-  .g-text-sub { font-size: 15px; opacity: 0.95; margin-top: 2px; }
+  .g-text-main { font-size: 18px; letter-spacing: 0.5px; }
+  .g-text-sub { font-size: 13px; opacity: 0.95; margin-top: 1px; }
   @keyframes pulse {
-    0% { box-shadow: 0 0 10px rgba(245, 158, 11, 0.5); }
-    100% { box-shadow: 0 0 25px rgba(245, 158, 11, 0.9); }
+    0% { box-shadow: 0 0 8px rgba(245, 158, 11, 0.5); }
+    100% { box-shadow: 0 0 20px rgba(245, 158, 11, 0.9); }
   }
 
-  /* Auto Cash Out Row (Inside Auto Tab) */
   .auto-settings-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
     background: #121318;
-    border-radius: 14px;
-    padding: 8px 12px;
-    margin-top: 8px;
-    font-size: 12px;
+    border-radius: 10px;
+    padding: 6px 10px;
+    margin-top: 6px;
+    font-size: 11px;
     font-weight: 800;
   }
-  .switch-wrap { display: flex; align-items: center; gap: 8px; }
+  .switch-wrap { display: flex; align-items: center; gap: 6px; }
   .switch-ui {
-    position: relative; width: 38px; height: 20px;
+    position: relative; width: 34px; height: 18px;
   }
   .switch-ui input { opacity: 0; width: 0; height: 0; }
   .switch-slider {
     position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0;
-    background: #334155; border-radius: 20px; transition: .3s;
+    background: #334155; border-radius: 18px; transition: .3s;
   }
   .switch-slider:before {
-    position: absolute; content: ""; height: 14px; width: 14px; left: 3px; bottom: 3px;
+    position: absolute; content: ""; height: 12px; width: 12px; left: 3px; bottom: 3px;
     background: white; border-radius: 50%; transition: .3s;
   }
   input:checked + .switch-slider { background: #22c55e; }
-  input:checked + .switch-slider:before { transform: translateX(18px); }
+  input:checked + .switch-slider:before { transform: translateX(16px); }
   .auto-val-input {
-    width: 60px;
+    width: 50px;
     background: #1b1d24;
     border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 8px;
+    border-radius: 6px;
     color: #fff;
     font-weight: 900;
-    font-size: 13px;
+    font-size: 12px;
     text-align: center;
-    padding: 4px;
+    padding: 2px;
     outline: none;
   }
 
-  /* Bottom Tab Strip (All Bets / Previous / Top) */
   .bottom-bets-card {
     background: #1b1d24;
-    border-radius: 16px;
+    border-radius: 12px;
     border: 1px solid rgba(255,255,255,0.06);
-    padding: 6px 12px;
-    margin-top: 6px;
-    font-size: 12px;
+    padding: 4px 10px;
+    font-size: 11px;
   }
   .b-tabs {
     display: flex;
     justify-content: space-around;
-    padding-bottom: 6px;
+    padding-bottom: 4px;
     border-bottom: 1px solid rgba(255,255,255,0.06);
     font-weight: 800;
     color: #94a3b8;
@@ -330,9 +322,10 @@
   .b-summary {
     display: flex;
     justify-content: space-between;
-    padding-top: 6px;
+    padding-top: 4px;
     font-weight: 800;
     color: #94a3b8;
+    font-size: 10px;
   }
 </style>
 </head>
@@ -347,7 +340,7 @@
     </div>
     <div class="header-right">
       <a class="bal-tag" href="wallet.html" id="balLink">0.00 ETB</a>
-      <a href="index.html" class="menu-burger" style="text-decoration:none;">☰</a>
+      <a href="index.html" class="menu-burger">☰</a>
     </div>
   </div>
 
@@ -364,7 +357,7 @@
 
   <!-- Radar Sunburst Runway Screen -->
   <div class="runway-card">
-    <canvas id="runwayCanvas" width="480" height="220"></canvas>
+    <canvas id="runwayCanvas" width="480" height="160"></canvas>
     <div class="stage-center">
       <div class="big-mult" id="multText">1.00x</div>
       <div class="flew-sub" id="flewSub" hidden>FLEW AWAY!</div>
@@ -380,7 +373,6 @@
     </div>
 
     <div class="action-grid">
-      <!-- Left Controls: Stepper & 4 Quick Chips -->
       <div>
         <div class="amount-stepper">
           <button type="button" class="step-circle-btn" id="btnMinus">−</button>
@@ -389,13 +381,12 @@
         </div>
         <div class="chips-2x2">
           <button type="button" class="chip-btn" data-v="2">2</button>
-          <button type="button" class="chip-btn" data-v="5">5</button>
           <button type="button" class="chip-btn" data-v="10">10</button>
           <button type="button" class="chip-btn" data-v="50">50</button>
+          <button type="button" class="chip-btn" data-v="100">100</button>
         </div>
       </div>
 
-      <!-- Right Control: Giant Green BET / Orange CASHOUT Button -->
       <div>
         <button type="button" class="giant-btn btn-green-bet" id="mainActionBtn">
           <span class="g-text-main" id="btnMainText">Bet</span>
@@ -404,7 +395,7 @@
       </div>
     </div>
 
-    <!-- Auto Cash-out Box (visible when Auto tab selected) -->
+    <!-- Auto Cash-out Box -->
     <div class="auto-settings-row" id="autoSettingsBox" hidden>
       <div class="switch-wrap">
         <label class="switch-ui">
@@ -419,10 +410,10 @@
       </div>
     </div>
     
-    <p id="msgBar" style="text-align:center;font-weight:800;font-size:12px;margin:6px 0 0;min-height:1.2em;"></p>
+    <p id="msgBar" style="text-align:center;font-weight:800;font-size:11px;margin:3px 0 0;min-height:1em;"></p>
   </div>
 
-  <!-- Bottom Tabs: All Bets / Previous / Top -->
+  <!-- Bottom Tabs -->
   <div class="bottom-bets-card">
     <div class="b-tabs">
       <span class="active">All Bets</span>
@@ -450,6 +441,63 @@
   let userBalance = 0;
   const history = [1.99, 56.75, 3.58, 1.21, 2.56, 1.84, 5.98];
 
+  /* Web Audio Sound FX Engine */
+  let audioCtx = null;
+  function getAudioContext() {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  function playSound(type) {
+    try {
+      const ctx = getAudioContext();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+
+      if (type === 'start') {
+        // Jet engine take off swoosh
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(80, now);
+        osc.frequency.exponentialRampToValueAtTime(300, now + 0.4);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+        osc.start(now); osc.stop(now + 0.4);
+      } else if (type === 'tick') {
+        // Multiplier climbing bleep
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(550 + Math.min(currentMult * 40, 1200), now);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.start(now); osc.stop(now + 0.08);
+      } else if (type === 'cashout') {
+        // Happy win chime
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523.25, now); // C5
+        osc.frequency.setValueAtTime(659.25, now + 0.1); // E5
+        osc.frequency.setValueAtTime(783.99, now + 0.2); // G5
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc.start(now); osc.stop(now + 0.35);
+      } else if (type === 'crash') {
+        // Explosion boom
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(30, now + 0.5);
+        gain.gain.setValueAtTime(0.35, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+        osc.start(now); osc.stop(now + 0.5);
+      }
+    } catch (e) {}
+  }
+
   function renderHistory() {
     $('historyBar').innerHTML = history.slice(0, 10).map(m => {
       const cls = m >= 10 ? 'hp-pink' : (m >= 2 ? 'hp-purple' : 'hp-blue');
@@ -467,7 +515,6 @@
   }
   syncBalance();
 
-  // Tabs: Bet / Auto
   $('tabBet').addEventListener('click', () => {
     $('tabBet').classList.add('active');
     $('tabAuto').classList.remove('active');
@@ -507,13 +554,11 @@
     });
   });
 
-  /* Draw Radar Sunburst & Red Jet */
   function drawStage(progress) {
     const W = CV.width = CV.offsetWidth;
     const H = CV.height = CV.offsetHeight;
     CX.clearRect(0, 0, W, H);
 
-    // Dark Sunburst Rays from bottom-left corner
     CX.save();
     CX.strokeStyle = 'rgba(255,255,255,0.035)';
     CX.lineWidth = 1.5;
@@ -526,27 +571,24 @@
     CX.restore();
 
     if (!flying && progress === 0) {
-      // Idle plane at bottom left
-      drawPlane(25, H - 25, -0.15);
+      drawPlane(20, H - 20, -0.15);
       return;
     }
 
     const p = Math.min(1, progress);
-    const planeX = 25 + p * (W - 85);
-    const planeY = (H - 25) - Math.pow(p, 1.25) * (H - 65);
+    const planeX = 20 + p * (W - 70);
+    const planeY = (H - 20) - Math.pow(p, 1.25) * (H - 50);
 
-    // Red trajectory curve
     CX.save();
     CX.beginPath();
-    CX.moveTo(15, H - 15);
-    CX.quadraticCurveTo(W * 0.35, H - 15, planeX, planeY);
+    CX.moveTo(12, H - 12);
+    CX.quadraticCurveTo(W * 0.35, H - 12, planeX, planeY);
     CX.strokeStyle = '#e11d48';
-    CX.lineWidth = 3.5;
+    CX.lineWidth = 3;
     CX.stroke();
 
-    // Red glow fill
-    CX.lineTo(planeX, H - 15);
-    CX.lineTo(15, H - 15);
+    CX.lineTo(planeX, H - 12);
+    CX.lineTo(12, H - 12);
     CX.closePath();
     const grad = CX.createLinearGradient(0, planeY, 0, H);
     grad.addColorStop(0, 'rgba(225, 29, 72, 0.32)');
@@ -563,36 +605,67 @@
     CX.translate(x, y);
     CX.rotate(angle);
 
-    // Jet Fuselage
     CX.fillStyle = '#e11d48';
     CX.beginPath();
-    CX.ellipse(0, 0, 17, 5.5, 0, 0, Math.PI * 2);
+    CX.ellipse(0, 0, 15, 5, 0, 0, Math.PI * 2);
     CX.fill();
 
-    // Wings
     CX.fillStyle = '#be123c';
     CX.beginPath();
-    CX.moveTo(-3, -13); CX.lineTo(4, 0); CX.lineTo(-5, 0); CX.closePath();
+    CX.moveTo(-3, -11); CX.lineTo(4, 0); CX.lineTo(-4, 0); CX.closePath();
     CX.fill();
     CX.beginPath();
-    CX.moveTo(-3, 13); CX.lineTo(4, 0); CX.lineTo(-5, 0); CX.closePath();
+    CX.moveTo(-3, 11); CX.lineTo(4, 0); CX.lineTo(-4, 0); CX.closePath();
     CX.fill();
 
-    // Tail Fin
-    CX.beginPath();
-    CX.moveTo(-16, 0); CX.lineTo(-12, -7); CX.lineTo(-8, 0); CX.closePath();
-    CX.fill();
-
-    // Propeller spinning
     CX.strokeStyle = 'rgba(255,255,255,0.7)';
     CX.lineWidth = 2;
     CX.beginPath();
     const propR = (Date.now() / 25) % Math.PI;
-    CX.moveTo(17, -Math.sin(propR) * 8);
-    CX.lineTo(17, Math.sin(propR) * 8);
+    CX.moveTo(15, -Math.sin(propR) * 7);
+    CX.lineTo(15, Math.sin(propR) * 7);
     CX.stroke();
 
     CX.restore();
+  }
+
+  let lastTickMult = 1.0;
+  function flightLoop(now) {
+    if (!flying) return;
+    const elapsedSec = (now - startTs) / 1000;
+    currentMult = +(1.00 * Math.pow(1.08, elapsedSec * 1.55)).toFixed(2);
+
+    // Play climb sound every 0.25x step
+    if (currentMult - lastTickMult >= 0.25) {
+      playSound('tick');
+      lastTickMult = currentMult;
+    }
+
+    $('multText').textContent = currentMult.toFixed(2) + 'x';
+    const bet = Math.max(2, Math.floor(+$('betInput').value || 2));
+    const winNow = Math.floor(bet * currentMult);
+
+    if (!cashed) {
+      $('btnSubText').textContent = winNow.toFixed(2) + ' ETB';
+    }
+
+    if ($('autoCashoutToggle').checked && !cashed) {
+      const targetM = parseFloat($('autoCashoutVal').value) || 1.50;
+      if (currentMult >= targetM) {
+        cashed = true;
+        endFlight(true, targetM);
+        return;
+      }
+    }
+
+    if (currentMult >= crashMult) {
+      endFlight(false, crashMult);
+      return;
+    }
+
+    const progress = Math.min(1, elapsedSec / (Math.log(crashMult) / Math.log(1.08) / 1.55 || 8));
+    drawStage(progress);
+    animId = requestAnimationFrame(flightLoop);
   }
 
   function endFlight(isWin, finalM) {
@@ -604,6 +677,7 @@
     const bet = Math.max(2, Math.floor(+$('betInput').value || 2));
 
     if (isWin) {
+      playSound('cashout');
       const winAmt = Math.floor(bet * finalM);
       $('msgBar').style.color = '#22c55e';
       $('msgBar').textContent = '🎉 Cashed Out at ' + finalM.toFixed(2) + 'x! Won +' + winAmt + ' ETB';
@@ -615,6 +689,7 @@
         body: JSON.stringify({ token: bbToken(), code: 'WIN', playerId: 'SOLO_WIN_' + winAmt })
       }).catch(() => {});
     } else {
+      playSound('crash');
       $('multText').classList.add('crashed');
       $('flewSub').hidden = false;
       $('msgBar').style.color = '#e11d48';
@@ -622,40 +697,6 @@
     }
     updateActionBtn();
     syncBalance();
-  }
-
-  function flightLoop(now) {
-    if (!flying) return;
-    const elapsedSec = (now - startTs) / 1000;
-    currentMult = +(1.00 * Math.pow(1.08, elapsedSec * 1.55)).toFixed(2);
-
-    $('multText').textContent = currentMult.toFixed(2) + 'x';
-    const bet = Math.max(2, Math.floor(+$('betInput').value || 2));
-    const winNow = Math.floor(bet * currentMult);
-
-    if (!cashed) {
-      $('btnSubText').textContent = winNow.toFixed(2) + ' ETB';
-    }
-
-    // Auto Cash-Out (ከ 1.10x ጀምሮ የተመረጠው ላይ ሲደርስ በራሱ ማረክ)
-    if ($('autoCashoutToggle').checked && !cashed) {
-      const targetM = parseFloat($('autoCashoutVal').value) || 1.50;
-      if (currentMult >= targetM) {
-        cashed = true;
-        endFlight(true, targetM);
-        return;
-      }
-    }
-
-    // Crash Check
-    if (currentMult >= crashMult) {
-      endFlight(false, crashMult);
-      return;
-    }
-
-    const progress = Math.min(1, elapsedSec / (Math.log(crashMult) / Math.log(1.08) / 1.55 || 8));
-    drawStage(progress);
-    animId = requestAnimationFrame(flightLoop);
   }
 
   function genCrashPoint() {
@@ -677,10 +718,12 @@
       userBalance -= bet;
       $('balLink').textContent = userBalance.toFixed(2) + ' ETB';
 
+      playSound('start');
       flying = true;
       cashed = false;
       crashMult = genCrashPoint();
       currentMult = 1.00;
+      lastTickMult = 1.00;
       startTs = performance.now();
 
       $('multText').classList.remove('crashed');
