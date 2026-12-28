@@ -705,7 +705,7 @@ async function apiGet(u, res) {
     return send(res, 200, { deposits: list, withdrawals: wList });
   }
   if (u.pathname === '/api/healthz') {
-    return send(res, 200, { ok: true, version: 'v60', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
+    return send(res, 200, { ok: true, version: 'v61', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
   }
   if (u.pathname === '/api/lobby') {
     const list = [...rooms.values()]
@@ -918,11 +918,29 @@ async function apiPost(u, req, res) {
         return send(res, 200, { ok: true, balance: user.balance });
       }
     }
-    // Generic solo stake deduction (e.g. from Keno, Aviator, Bingo, etc.)
-    const amt = Math.floor(+body.amount || 2);
-    if ((user.balance || 0) < amt) return send(res, 400, { error: 'insufficient-funds' });
-    user.balance -= amt;
-    addLedger(user, 'game-stake', -amt, body.code ? 'Game ' + body.code : 'Game play');
+    // Solo stake betting: amount>0 deducts stake (min 2 Birr), amount<0 credits a win.
+    // Legacy clients send no amount and encode wins in code/playerId (e.g. KENO_WIN / KENO_120).
+    let amt = Math.floor(+body.amount || 0);
+    if (!amt) {
+      const tag = String(body.code || '') + ' ' + String(body.playerId || '');
+      if (/WIN/i.test(tag)) {
+        const m = String(body.playerId || '').match(/(\d+(?:\.\d+)?)\s*$/);
+        amt = m ? -Math.floor(parseFloat(m[1])) : 0;
+      } else amt = 2;
+    }
+    if (!amt || !isFinite(amt)) return send(res, 400, { error: 'bad-amount' });
+    if (amt > 0) {
+      if (amt < 2) return send(res, 400, { error: 'min-stake-2' });
+      if (amt > 10000) return send(res, 400, { error: 'max-stake' });
+      if ((user.balance || 0) < amt) return send(res, 400, { error: 'insufficient-funds' });
+      user.balance -= amt;
+      addLedger(user, 'game-stake', -amt, body.code ? 'Game ' + body.code : 'Game play');
+    } else {
+      const prize = -amt;
+      if (prize > 50000) return send(res, 400, { error: 'max-win' });
+      user.balance = (user.balance || 0) + prize;
+      addLedger(user, 'game-win', prize, body.code ? 'Win ' + body.code : 'Game win');
+    }
     saveData();
     return send(res, 200, { ok: true, balance: user.balance });
   }

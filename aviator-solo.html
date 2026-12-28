@@ -686,7 +686,7 @@
       $('balLink').textContent = userBalance.toFixed(2) + ' ETB';
       fetch('/api/wallet-pay', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: bbToken(), code: 'WIN', playerId: 'SOLO_WIN_' + winAmt })
+        body: JSON.stringify({ token: bbToken(), code: 'WIN', playerId: 'SOLO_WIN_' + winAmt, amount: -winAmt })
       }).catch(() => {});
     } else {
       playSound('crash');
@@ -717,6 +717,7 @@
       }
       userBalance -= bet;
       $('balLink').textContent = userBalance.toFixed(2) + ' ETB';
+      if (bbToken()) fetch('/api/wallet-pay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: bbToken(), code: 'AVIATOR_STAKE', amount: bet }) }).catch(() => {});
 
       playSound('start');
       flying = true;

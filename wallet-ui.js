@@ -239,3 +239,63 @@ if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bbWirePaymentCopy);
   else bbWirePaymentCopy();
 }
+
+/* ---- solo stake betting: min 2 Birr (v61) ---- */
+function bbSoloStakeValue() {
+  const inp = document.getElementById('soloStakeAmount');
+  let v = Math.floor(+(inp ? inp.value : 0) || 0);
+  if (!v || v < 2) v = 2;
+  if (v > 10000) v = 10000;
+  if (inp) inp.value = v;
+  return v;
+}
+function bbSyncSoloBalance(balance) {
+  if (typeof balance !== 'number' || !isFinite(balance)) return;
+  const u = bbUser(); if (u) { u.balance = balance; bbSaveUser(null, u); }
+  ['balPill', 'balTag', 'balBtn', 'balLink'].forEach(function (id) {
+    const el = document.getElementById(id); if (!el) return;
+    el.textContent = (String(el.textContent || '').indexOf('\u{1F4B0}') >= 0 ? '\u{1F4B0} ' : '') + Math.floor(balance).toLocaleString('en-US') + ' ETB';
+  });
+}
+async function bbSoloStake(code) {
+  const amount = bbSoloStakeValue();
+  if (!bbToken()) return { ok: false, error: 'login', amount: amount };
+  try {
+    const r = await fetch('/api/wallet-pay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: bbToken(), code: code, amount: amount }) });
+    const d = await r.json().catch(function () { return {}; });
+    if (r.ok && d.ok) { bbSyncSoloBalance(d.balance); return { ok: true, amount: amount, balance: d.balance }; }
+    return { ok: false, error: d.error || 'error', amount: amount };
+  } catch (e) { return { ok: false, error: 'network', amount: amount }; }
+}
+async function bbSoloWin(code, prize) {
+  prize = Math.floor(+prize || 0);
+  if (prize <= 0 || !bbToken()) return { ok: false };
+  try {
+    const r = await fetch('/api/wallet-pay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: bbToken(), code: code, amount: -prize }) });
+    const d = await r.json().catch(function () { return {}; });
+    if (r.ok && d.ok) { bbSyncSoloBalance(d.balance); return { ok: true, balance: d.balance }; }
+    return { ok: false, error: d.error || 'error' };
+  } catch (e) { return { ok: false, error: 'network' }; }
+}
+function bbRenderSoloStakeBar() {
+  const host = document.getElementById('soloStakeBar');
+  if (!host || host.dataset.done) return;
+  host.dataset.done = '1';
+  host.innerHTML =
+    '<div class="solo-stake-bar"><span>\u{1F48E}</span>' +
+    [2, 5, 10, 20].map(function (v) { return '<button type="button" class="mini-btn solo-stake-chip" data-v="' + v + '">' + v + '</button>'; }).join('') +
+    '<input id="soloStakeAmount" type="number" min="2" step="1" value="2" aria-label="Stake ETB">' +
+    '<button type="button" class="mini-btn" id="soloStakePlay">\u{25B6} Play</button>' +
+    '<span id="soloStakeMsg" class="hint"></span></div>';
+  host.querySelectorAll('.solo-stake-chip').forEach(function (b) {
+    b.addEventListener('click', function () { const i = document.getElementById('soloStakeAmount'); if (i) i.value = b.dataset.v; });
+  });
+  const inp = document.getElementById('soloStakeAmount');
+  if (inp) inp.addEventListener('change', function () { bbSoloStakeValue(); });
+  const play = document.getElementById('soloStakePlay');
+  if (play) play.addEventListener('click', function () { if (window.__bbSoloStart) window.__bbSoloStart(); });
+}
+if (typeof document !== 'undefined') {
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bbRenderSoloStakeBar);
+  else bbRenderSoloStakeBar();
+}

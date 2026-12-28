@@ -281,7 +281,7 @@ function newGame() {
   $('balTag').textContent = '💰 ' + userBalance.toLocaleString() + ' ETB';
   fetch('/api/wallet-pay', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token: bbToken(), code: 'BINGO_STAKE', playerId: 'BINGO_' + stake })
+    body: JSON.stringify({ token: bbToken(), code: 'BINGO_STAKE', playerId: 'BINGO_' + stake, amount: stake })
   }).catch(() => {});
 
   cards = []; marks = []; active = 0;
@@ -377,7 +377,7 @@ function onWin(res) {
   $('balTag').textContent = '💰 ' + userBalance.toLocaleString() + ' ETB';
   fetch('/api/wallet-pay', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token: bbToken(), code: 'BINGO_WIN', playerId: 'BINGO_WIN_' + prize })
+    body: JSON.stringify({ token: bbToken(), code: 'BINGO_WIN', playerId: 'BINGO_WIN_' + prize, amount: -prize })
   }).catch(() => {});
 
   document.querySelectorAll('.cell').forEach(el => {

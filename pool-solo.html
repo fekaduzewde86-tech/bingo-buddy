@@ -3,616 +3,347 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>🟡 Keno — ሰባ ደረጃ ጌም ዞን</title>
+<title>🎱 Pool Solo — ሰባ ደረጃ ጌም ዞን</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="theme-color" content="#0b0e14">
+<meta name="theme-color" content="#141e30">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<style>
-  :root {
-    --k-bg: #0b0e14;
-    --k-card: #121722;
-    --k-border: rgba(255, 255, 255, 0.08);
-    --k-gold: #f59e0b;
-    --k-yellow: #facc15;
-    --k-green: #22c55e;
-    --k-red: #ef4444;
-  }
-  body[data-theme="midnight"], body {
-    background: var(--k-bg) !important;
-    color: #f8fafc;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  }
-  .keno-app { max-width: 520px; margin: 0 auto; padding: 10px; }
-
-  /* Tab Mode Switch */
-  .keno-tabs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    margin-bottom: 10px;
-  }
-  .ktab {
-    padding: 10px;
-    border-radius: 12px;
-    border: 1px solid var(--k-border);
-    background: #182030;
-    color: #94a3b8;
-    font-size: 14px;
-    font-weight: 900;
-    cursor: pointer;
-    text-align: center;
-  }
-  .ktab.active {
-    background: linear-gradient(180deg, #f59e0b 0%, #d97706 100%);
-    color: #111827;
-    border-color: #f59e0b;
-  }
-
-  /* Drawn Ball Tube (HuluSport Style) */
-  .tube-panel {
-    background: #161c28;
-    border: 1px solid var(--k-border);
-    border-radius: 14px;
-    padding: 10px;
-    margin-bottom: 12px;
-  }
-  .tube-title {
-    font-size: 11px;
-    font-weight: 800;
-    color: #94a3b8;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    margin-bottom: 6px;
-    display: flex;
-    justify-content: space-between;
-  }
-  .tube-rack {
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    padding: 4px 2px;
-    min-height: 44px;
-    align-items: center;
-    scrollbar-width: none;
-  }
-  .tube-rack::-webkit-scrollbar { display: none; }
-  .drawn-3d-ball {
-    width: 38px;
-    height: 38px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 30% 30%, #fef08a 0%, #eab308 50%, #854d0e 100%);
-    color: #111827;
-    font-size: 15px;
-    font-weight: 900;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 4px 10px rgba(0,0,0,0.5), inset 0 2px 4px rgba(255,255,255,0.8);
-    flex-shrink: 0;
-    animation: ballDrop 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-  }
-  .drawn-3d-ball.is-match {
-    background: radial-gradient(circle at 30% 30%, #86efac 0%, #22c55e 50%, #14532d 100%);
-    color: #ffffff;
-    box-shadow: 0 0 15px #22c55e;
-  }
-  @keyframes ballDrop {
-    0% { transform: scale(0.3) translateY(-20px); opacity: 0; }
-    100% { transform: scale(1) translateY(0); opacity: 1; }
-  }
-
-  /* Grid Board */
-  .grid-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 8px;
-    font-size: 13px;
-    font-weight: 800;
-  }
-  .k-board {
-    display: grid;
-    grid-template-columns: repeat(10, 1fr);
-    gap: 4px;
-    background: #141923;
-    padding: 8px;
-    border-radius: 14px;
-    border: 1px solid var(--k-border);
-  }
-  .k-cell {
-    aspect-ratio: 1;
-    border-radius: 8px;
-    border: 1px solid rgba(255,255,255,0.06);
-    background: #1e2638;
-    color: #e2e8f0;
-    font-size: 13px;
-    font-weight: 900;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    user-select: none;
-    touch-action: manipulation;
-    transition: transform 0.1s, background 0.2s;
-  }
-  .k-cell:active { transform: scale(0.92); }
-  .k-cell.selected {
-    background: linear-gradient(180deg, #facc15 0%, #ca8a04 100%);
-    color: #0f172a;
-    border-color: #facc15;
-    box-shadow: 0 0 10px rgba(250,204,21,0.5);
-  }
-  .k-cell.hit {
-    background: linear-gradient(180deg, #22c55e 0%, #15803d 100%) !important;
-    color: #ffffff !important;
-    border-color: #4ade80 !important;
-    box-shadow: 0 0 14px #22c55e !important;
-    animation: pulseMatch 0.8s infinite alternate;
-  }
-  .k-cell.drawn-miss {
-    background: #2b3548;
-    color: #64748b;
-  }
-  @keyframes pulseMatch {
-    0% { transform: scale(1); }
-    100% { transform: scale(1.08); }
-  }
-
-  /* Fast pick tools */
-  .tools-row {
-    display: flex;
-    gap: 8px;
-    margin-top: 8px;
-  }
-  .tool-btn {
-    flex: 1;
-    padding: 8px;
-    border-radius: 10px;
-    border: 1px solid var(--k-border);
-    background: #1e2638;
-    color: #cbd5e1;
-    font-size: 12px;
-    font-weight: 800;
-    cursor: pointer;
-  }
-  .tool-btn:active { background: #334155; }
-
-  /* Betting & Stake Bar (HuluSport Style) */
-  .bet-section {
-    background: var(--k-card);
-    border: 1px solid var(--k-border);
-    border-radius: 16px;
-    padding: 12px;
-    margin-top: 10px;
-  }
-  .stake-flex {
-    display: grid;
-    grid-template-columns: 1fr 1.2fr;
-    gap: 10px;
-  }
-  .amount-box {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: rgba(0,0,0,0.35);
-    border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 12px;
-    padding: 4px;
-  }
-  .s-btn {
-    width: 36px; height: 36px;
-    border-radius: 8px;
-    border: none;
-    background: rgba(255,255,255,0.1);
-    color: #fff;
-    font-size: 18px;
-    font-weight: 900;
-    cursor: pointer;
-  }
-  .s-input-wrap { text-align: center; }
-  .s-input-wrap input {
-    width: 60px;
-    background: transparent;
-    border: none;
-    color: #fff;
-    font-size: 18px;
-    font-weight: 900;
-    text-align: center;
-    outline: none;
-  }
-  .s-input-wrap span { font-size: 10px; opacity: 0.6; display: block; font-weight: 700; }
-
-  .chips-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 5px;
-    margin-top: 6px;
-  }
-  .chip-btn {
-    background: rgba(255,255,255,0.06);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 8px;
-    color: #cbd5e1;
-    font-size: 12px;
-    font-weight: 800;
-    padding: 5px 0;
-    cursor: pointer;
-  }
-  .chip-btn:active { background: rgba(255,255,255,0.15); }
-
-  .play-action-btn {
-    width: 100%;
-    height: 100%;
-    min-height: 85px;
-    border: none;
-    border-radius: 12px;
-    background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
-    color: #ffffff;
-    font-weight: 900;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 4px 15px rgba(0,0,0,0.3);
-  }
-  .play-action-btn:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    background: #334155;
-  }
-  .play-title { font-size: 20px; letter-spacing: 1px; }
-  .play-sub { font-size: 13px; opacity: 0.95; margin-top: 2px; }
-
-  /* Live Paytable */
-  .paytable-card {
-    background: #141923;
-    border: 1px solid var(--k-border);
-    border-radius: 12px;
-    padding: 8px 12px;
-    margin-top: 10px;
-    font-size: 12px;
-  }
-  .pt-row {
-    display: flex;
-    justify-content: space-between;
-    padding: 4px 0;
-    border-bottom: 1px solid rgba(255,255,255,0.04);
-    font-weight: 800;
-    color: #94a3b8;
-  }
-  .pt-row:last-child { border-bottom: none; }
-  .pt-row.active-hit {
-    color: #22c55e;
-    font-size: 13px;
-  }
-</style>
 </head>
 <body data-theme="midnight">
-<div class="keno-app">
-  <!-- Top Bar -->
-  <div class="topbar" style="margin-bottom:8px;">
-    <a class="backlink" href="index.html">🏠</a>
-    <div style="font-weight:900;font-size:16px;">🟡 Keno Lottery</div>
-    <div class="spacer"></div>
-    <div class="controls">
-      <a class="mini-btn" href="wallet.html" id="balBtn" style="font-weight:900;color:var(--k-green);text-decoration:none;">💰 0 ETB</a>
-      <button id="langBtn" class="mini-btn">አማርኛ</button>
+<div class="app">
+  <div class="bb-stage">
+    <div class="bb-appbar">
+      <a class="bb-iconbtn" href="index.html">🏠</a>
+      <div class="bb-title" data-i18n="poolGame">🎱 Pool · 8-Ball</div>
+      <button class="bb-iconbtn" id="gearBtn">⚙️</button>
+      <select id="themeSel" class="mini-select" style="display:none">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
     </div>
+
+    <div id="soloStakeBar"></div>
+    <div class="bb-row">
+      <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
+      <span class="bb-pill grow" id="pGroupPill">🎱</span>
+      <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+      <button class="bb-pill" id="pauseBtn">⏸</button>
+      <button class="bb-pill" id="langBtn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+
+    <div id="poolTurn" style="text-align:center;font-weight:900;font-size:19px;margin:8px 0 2px;min-height:1.4em;"></div>
+    <div id="poolCounts" style="text-align:center;font-weight:800;font-size:15px;margin-bottom:6px;"></div>
+    <canvas id="poolCanvas" class="pool-canvas" width="800" height="400"></canvas>
+    <p class="hint center" id="poolMsg" style="margin-top:6px;min-height:2.4em;font-weight:800;" data-i18n="poolRules"></p>
+    <div class="pool-power">
+      <span data-i18n="powerWord">Power</span>
+      <input type="range" id="powerRange" min="10" max="100" value="60">
+      <span id="powerVal">60</span>
+    </div>
+    <div class="pool-power"><span data-i18n="fineAimWord">Fine aim</span><button class="btn ghost" id="aimLeftBtn" style="flex:1;padding:10px 0;">◀</button><button class="btn ghost" id="aimRightBtn" style="flex:1;padding:10px 0;">▶</button></div>
+    <button class="btn" id="shootBtn" data-i18n="shootBtn">🎱 Shoot</button>
+    <button class="btn" id="newBtn" data-i18n="playAgain" style="max-width:260px;margin:6px auto 0;"></button>
   </div>
 
-  <!-- Board Type Switch (Keno 40 / Keno 80) -->
-  <div class="keno-tabs">
-    <button type="button" class="ktab active" id="tab40">🟡 Keno 40 (Pick 5)</button>
-    <button type="button" class="ktab" id="tab80">🔵 Keno 80 (Pick 10)</button>
-  </div>
-
-  <!-- Drawn Ball Rack / Tube -->
-  <div class="tube-panel">
-    <div class="tube-title">
-      <span>🎱 Live Drawn Numbers</span>
-      <span id="drawStatus">Waiting...</span>
-    </div>
-    <div class="tube-rack" id="tubeRack">
-      <span style="font-size:12px;opacity:0.5;margin:auto;">Drawn balls will appear here...</span>
-    </div>
-  </div>
-
-  <!-- Number Selection Grid -->
-  <div>
-    <div class="grid-header">
-      <span>🔢 ምረጥ (Select Numbers)</span>
-      <span id="pickCount" style="color:var(--k-gold);font-size:14px;">0 / 5</span>
-    </div>
-    <div class="k-board" id="kBoard"></div>
-
-    <div class="tools-row">
-      <button type="button" class="tool-btn" id="randBtn">🎲 Auto Pick (በራሱ መራጭ)</button>
-      <button type="button" class="tool-btn" id="clearBtn">🗑️ Clear (አጥፋ)</button>
-    </div>
-  </div>
-
-  <!-- HuluSport Style Betting Bar (from 2 Birr) -->
-  <div class="bet-section">
-    <div class="stake-flex">
-      <div>
-        <div class="amount-box">
-          <button type="button" class="s-btn" id="minusBtn">−</button>
-          <div class="s-input-wrap">
-            <input type="number" id="betAmount" min="2" max="10000" step="1" value="10">
-            <span>ETB</span>
-          </div>
-          <button type="button" class="s-btn" id="plusBtn">+</button>
-        </div>
-        <!-- 2 Birr to 100 Birr quick chips -->
-        <div class="chips-grid">
-          <button type="button" class="chip-btn" data-v="2">2</button>
-          <button type="button" class="chip-btn" data-v="5">5</button>
-          <button type="button" class="chip-btn" data-v="10">10</button>
-          <button type="button" class="chip-btn" data-v="20">20</button>
-          <button type="button" class="chip-btn" data-v="50">50</button>
-          <button type="button" class="chip-btn" data-v="100">100</button>
-        </div>
-      </div>
-
-      <!-- BET / PLAY Button -->
-      <div>
-        <button type="button" class="play-action-btn" id="playBtn">
-          <span class="play-title" id="playTitle">PLAY</span>
-          <span class="play-sub" id="playSub">10.00 ETB</span>
-        </button>
-      </div>
-    </div>
-    <p id="resultMsg" style="text-align:center;font-weight:900;font-size:14px;margin:8px 0 0;min-height:1.2em;"></p>
-  </div>
-
-  <!-- Live Paytable Calculation -->
-  <div class="paytable-card" id="paytableBox"></div>
+  <p class="hint center">💰 <span data-i18n="freePracticeWord">Free practice</span> · <a href="pool-host.html?mode=solo" data-i18n="paidSoloWord" style="color:var(--accent);font-weight:800;">Paid Solo vs CPU (win 50%) →</a></p>
+  <p class="fineprint" data-i18n="fineprint"></p>
 </div>
 
+<div class="overlay" id="endOverlay">
+  <h2 id="endTitle">🏁</h2>
+  <p id="endText" style="font-size:19px;font-weight:800;"></p>
+  <button class="btn" id="againBtn" style="max-width:280px" data-i18n="playAgain"></button>
+  <a class="btn ghost" href="index.html" style="max-width:280px;text-decoration:none;text-align:center;" data-i18n="backHome"></a>
+</div>
+
+<div class="game-pause-overlay" id="pauseOverlay" hidden>
+  <div data-i18n="bbPaused">⏸ Paused</div>
+  <button class="bb-pill" id="resumeBtn" data-i18n="bbResume">▶ Resume</button>
+  <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
+</div>
 <script src="app.js"></script>
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
-<script src="keno-game.js"></script>
+<script src="pool-game.js"></script>
 <script src="wallet-ui.js"></script>
 <script>
   initI18n(); initTheme();
   const $ = id => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  let balls = null, groups = {}, turn = 'me', aimAngle = 0, aimDrag = null, aimPullPx = 0, stickStrikeAt = 0, stickGap0 = 0, animating = false, over = false;
+  let pocketedBy = { me: 0, cpu: 0 };
 
-  let currentType = 'keno40'; // 'keno40' or 'keno80'
-  const myPicks = new Set();
-  let userBalance = 0;
-  let isDrawing = false;
-
-  const SPECS = {
-    keno40: {
-      board: 40, pick: 5, draw: 10,
-      weights: { 5: 100, 4: 12, 3: 2.5, 2: 0.5 }
-    },
-    keno80: {
-      board: 80, pick: 10, draw: 20,
-      weights: { 10: 500, 9: 100, 8: 30, 7: 10, 6: 3, 5: 1, 4: 0.5 }
-    }
-  };
-
-  async function syncBalance() {
-    const me = await bbMe();
-    if (me && me.user) {
-      userBalance = me.user.balance || 0;
-      $('balBtn').textContent = '💰 ' + userBalance.toLocaleString() + ' ETB';
-    }
-  }
-  syncBalance();
-
-  function updatePaytable() {
-    const sp = SPECS[currentType];
-    const bet = Math.max(2, Math.floor(+$('betAmount').value || 2));
-    let html = '<div style="font-weight:900;color:#cbd5e1;margin-bottom:4px;">📊 የሽልማት ሰንጠረዥ (Payout Multipliers):</div>';
-    const keys = Object.keys(sp.weights).map(Number).sort((a,b) => b - a);
-    keys.forEach(k => {
-      const mult = sp.weights[k];
-      const win = Math.floor(bet * mult);
-      html += '<div class="pt-row" id="ptRow_' + k + '"><span>' + k + ' Matches:</span> <span>' + mult + 'x → <b>' + win.toLocaleString() + ' ETB</b></span></div>';
-    });
-    $('paytableBox').innerHTML = html;
-  }
-
-  function renderBoard() {
-    const sp = SPECS[currentType];
-    $('kBoard').innerHTML = '';
-    for (let n = 1; n <= sp.board; n++) {
-      const cell = document.createElement('div');
-      cell.className = 'k-cell' + (myPicks.has(n) ? ' selected' : '');
-      cell.textContent = n;
-      cell.dataset.n = n;
-      cell.addEventListener('click', () => togglePick(n));
-      $('kBoard').appendChild(cell);
-    }
-    $('pickCount').textContent = myPicks.size + ' / ' + sp.pick;
-    $('tab40').classList.toggle('active', currentType === 'keno40');
-    $('tab80').classList.toggle('active', currentType === 'keno80');
-    updateActionBtn();
-    updatePaytable();
-  }
-
-  function togglePick(n) {
-    if (isDrawing) return;
-    const sp = SPECS[currentType];
-    if (myPicks.has(n)) {
-      myPicks.delete(n);
+  /* ---------- canvas drawing ---------- */
+  const CV = $('poolCanvas'), CX = CV.getContext('2d');
+  const M = 28, SX = x => M + (x / 100) * (800 - 2 * M), SY = y => M + (y / 50) * (400 - 2 * M);
+  const RB = (Pool.R / 100) * (800 - 2 * M);
+  function ballColor(id) { return Pool.COLORS[id] || Pool.COLORS[id - 8] || '#fff'; }
+  function drawBall(id, x, y) {
+    const px = SX(x), py = SY(y), r = RB;
+    CX.save();
+    CX.beginPath(); CX.arc(px, py, r, 0, 7); CX.clip();
+    if (id === 0) {
+      CX.fillStyle = '#f8fafc'; CX.fillRect(px - r, py - r, 2 * r, 2 * r);
+      CX.fillStyle = '#dc2626'; CX.beginPath(); CX.arc(px, py - r * 0.45, r * 0.16, 0, 7); CX.fill();
+    } else if (id > 8) {
+      CX.fillStyle = '#f8fafc'; CX.fillRect(px - r, py - r, 2 * r, 2 * r);
+      CX.fillStyle = ballColor(id); CX.fillRect(px - r, py - r * 0.52, 2 * r, r * 1.04);
     } else {
-      if (myPicks.size >= sp.pick) {
-        $('resultMsg').style.color = 'var(--k-gold)';
-        $('resultMsg').textContent = 'ከ ' + sp.pick + ' ቁጥር በላይ መምረጥ አይቻልም!';
-        return;
+      CX.fillStyle = ballColor(id); CX.fillRect(px - r, py - r, 2 * r, 2 * r);
+    }
+    CX.restore();
+    CX.beginPath(); CX.arc(px, py, r, 0, 7);
+    CX.strokeStyle = 'rgba(0,0,0,.35)'; CX.lineWidth = 1.5; CX.stroke();
+    if (id !== 0) {
+      CX.beginPath(); CX.arc(px, py, r * 0.52, 0, 7); CX.fillStyle = '#f8fafc'; CX.fill();
+      CX.fillStyle = '#111827'; CX.font = '900 ' + Math.round(r * 0.62) + 'px sans-serif';
+      CX.textAlign = 'center'; CX.textBaseline = 'middle'; CX.fillText(String(id), px, py + 1);
+    }
+    CX.beginPath(); CX.arc(px - r * 0.35, py - r * 0.4, r * 0.28, 0, 7);
+    CX.fillStyle = 'rgba(255,255,255,.35)'; CX.fill();
+  }
+  function aimInfo(cue, angle, bl) {
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    let tWall = Infinity;
+    if (dx > 0.001) tWall = Math.min(tWall, (100 - Pool.R - cue.x) / dx);
+    if (dx < -0.001) tWall = Math.min(tWall, (Pool.R - cue.x) / dx);
+    if (dy > 0.001) tWall = Math.min(tWall, (50 - Pool.R - cue.y) / dy);
+    if (dy < -0.001) tWall = Math.min(tWall, (Pool.R - cue.y) / dy);
+    let hit = null, tHit = Infinity;
+    for (const b of bl) {
+      if (b.id === 0 || b.pocketed) continue;
+      const ox = cue.x - b.x, oy = cue.y - b.y;
+      const bb = 2 * (ox * dx + oy * dy), cc = ox * ox + oy * oy - (2 * Pool.R) * (2 * Pool.R);
+      const disc = bb * bb - 4 * cc;
+      if (disc < 0) continue;
+      const t = (-bb - Math.sqrt(disc)) / 2;
+      if (t > 0 && t < tHit) { tHit = t; hit = b; }
+    }
+    if (hit && tHit < tWall) return { hx: cue.x + dx * tHit, hy: cue.y + dy * tHit, hit };
+    return { hx: cue.x + dx * tWall, hy: cue.y + dy * tWall, hit: null };
+  }
+  function drawCueStick(cue) {
+    const dx = Math.cos(aimAngle), dy = Math.sin(aimAngle);
+    const cx = SX(cue.x), cy = SY(cue.y);
+    let ax = SX(cue.x + dx) - cx, ay = SY(cue.y + dy) - cy;
+    const al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
+    let gap = RB * 0.9 + Math.sin(Date.now() / 180) * RB * 0.3 + (aimPullPx || 0);
+    if (stickStrikeAt) { const sp = Math.min(1, (performance.now() - stickStrikeAt) / 240); gap = stickGap0 * (1 - sp * sp); }
+    const tx = cx - ax * (RB + gap), ty = cy - ay * (RB + gap);
+    const bx = tx - ax * 300, by = ty - ay * 300;
+    const px = -ay, py = ax;
+    CX.save();
+    CX.beginPath();
+    CX.moveTo(tx + px * 3, ty + py * 3); CX.lineTo(bx + px * 8, by + py * 8);
+    CX.lineTo(bx - px * 8, by - py * 8); CX.lineTo(tx - px * 3, ty - py * 3); CX.closePath();
+    CX.fillStyle = '#c98a4b'; CX.fill();
+    CX.strokeStyle = 'rgba(60,30,5,.6)'; CX.lineWidth = 1.5; CX.stroke();
+    const fx = tx - ax * 16, fy = ty - ay * 16;
+    CX.beginPath();
+    CX.moveTo(tx + px * 3, ty + py * 3); CX.lineTo(fx + px * 3.6, fy + py * 3.6);
+    CX.lineTo(fx - px * 3.6, fy - py * 3.6); CX.lineTo(tx - px * 3, ty - py * 3); CX.closePath();
+    CX.fillStyle = '#f8fafc'; CX.fill();
+    CX.restore();
+  }
+  function strikeStick(ballsArr, done) {
+    stickGap0 = RB * 1.2 + (aimPullPx || 0);
+    stickStrikeAt = performance.now();
+    const step = (now) => {
+      draw(ballsArr, true);
+      if (now - stickStrikeAt < 240) requestAnimationFrame(step);
+      else { stickStrikeAt = 0; aimPullPx = 0; if (done) done(); }
+    };
+    requestAnimationFrame(step);
+  }
+  function draw(bl, showAim) {
+    CX.fillStyle = '#5b3a1a'; CX.fillRect(0, 0, 800, 400);
+    CX.fillStyle = '#14663c'; CX.fillRect(M - 14, M - 14, 800 - 2 * (M - 14), 400 - 2 * (M - 14));
+    CX.fillStyle = '#177245'; CX.fillRect(M, M, 800 - 2 * M, 400 - 2 * M);
+    const cue = bl.find(b => b.id === 0);
+    if (showAim && cue && !cue.pocketed) {
+      const a = aimInfo(cue, aimAngle, bl);
+      CX.strokeStyle = 'rgba(255,255,255,.85)'; CX.lineWidth = 3; CX.setLineDash([10, 8]);
+      CX.beginPath(); CX.moveTo(SX(cue.x), SY(cue.y)); CX.lineTo(SX(a.hx), SY(a.hy)); CX.stroke(); CX.setLineDash([]);
+      drawCueStick(cue);
+      CX.beginPath(); CX.arc(SX(a.hx), SY(a.hy), RB, 0, 7); CX.strokeStyle = 'rgba(255,255,255,.9)'; CX.lineWidth = 2.5; CX.stroke();
+      if (a.hit) {
+        const vx = a.hit.x - a.hx, vy = a.hit.y - a.hy, vl = Math.hypot(vx, vy) || 1;
+        CX.strokeStyle = '#facc15'; CX.lineWidth = 4;
+        CX.beginPath(); CX.moveTo(SX(a.hit.x), SY(a.hit.y));
+        CX.lineTo(SX(a.hit.x + (vx / vl) * 9), SY(a.hit.y + (vy / vl) * 9)); CX.stroke();
       }
-      myPicks.add(n);
     }
-    $('resultMsg').textContent = '';
-    renderBoard();
-  }
-
-  function autoPick() {
-    if (isDrawing) return;
-    const sp = SPECS[currentType];
-    myPicks.clear();
-    const pool = Array.from({ length: sp.board }, (_, i) => i + 1);
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
+    for (const b of bl) if (!b.pocketed) drawBall(b.id, b.x, b.y);
+    const pr = (Pool.PR / 100) * (800 - 2 * M);
+    for (const [px, py] of Pool.POCKETS) {
+      CX.beginPath(); CX.arc(SX(px), SY(py), pr, 0, 7); CX.fillStyle = '#0a0a0a'; CX.fill();
+      CX.beginPath(); CX.arc(SX(px), SY(py), pr, 0, 7); CX.strokeStyle = '#374151'; CX.lineWidth = 3; CX.stroke();
     }
-    pool.slice(0, sp.pick).forEach(n => myPicks.add(n));
-    $('resultMsg').textContent = '';
-    renderBoard();
+  }
+  function animateFrames(frames, done) {
+    if (!frames || !frames.length) { done && done(); return; }
+    animating = true;
+    const ids = balls.map(b => b.id);
+    let start = performance.now(), animPauseStart = 0;
+    function step(now) {
+      if (gamePaused) { if (!animPauseStart) animPauseStart = now; requestAnimationFrame(step); return; }
+      if (animPauseStart) { start += now - animPauseStart; animPauseStart = 0; }
+      const idx = Math.floor((now - start) / 33);
+      if (idx >= frames.length) { animating = false; done && done(); return; }
+      draw(frames[idx].map((pos, i) => ({ id: ids[i], x: pos[0], y: pos[1], pocketed: false })), false);
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
   }
 
-  $('randBtn').addEventListener('click', autoPick);
-  $('clearBtn').addEventListener('click', () => {
-    if (isDrawing) return;
-    myPicks.clear();
-    renderBoard();
-  });
-
-  $('tab40').addEventListener('click', () => {
-    if (isDrawing || currentType === 'keno40') return;
-    currentType = 'keno40';
-    myPicks.clear();
-    $('tubeRack').innerHTML = '<span style="font-size:12px;opacity:0.5;margin:auto;">Drawn balls will appear here...</span>';
-    renderBoard();
-  });
-
-  $('tab80').addEventListener('click', () => {
-    if (isDrawing || currentType === 'keno80') return;
-    currentType = 'keno80';
-    myPicks.clear();
-    $('tubeRack').innerHTML = '<span style="font-size:12px;opacity:0.5;margin:auto;">Drawn balls will appear here...</span>';
-    renderBoard();
-  });
-
-  function updateActionBtn() {
-    const bet = Math.max(2, Math.floor(+$('betAmount').value || 2));
-    $('betAmount').value = bet;
-    $('playSub').textContent = bet.toFixed(2) + ' ETB';
-    const sp = SPECS[currentType];
-    const canPlay = (myPicks.size === sp.pick) && !isDrawing;
-    $('playBtn').disabled = !canPlay;
-    $('playTitle').textContent = isDrawing ? 'DRAWING...' : 'PLAY';
-    updatePaytable();
+  /* ---------- game flow ---------- */
+  const groupName = g => g === 'solid' ? t('solidsWord') : g === 'stripe' ? t('stripesWord') : t('openTableWord');
+  function ballName(id) { return id === 8 ? t('eightBallWord') : (id > 8 ? t('stripesWord') : t('solidsWord')) + ' ' + id; }
+  function shotMsg(res, who) {
+    let txt = '🎱 ' + who + ': ';
+    if (res.pocketed.length) txt += res.pocketed.map(ballName).join(', ') + ' ✓ ';
+    if (res.reasons.includes('scratch')) txt += t('poolFoulScratch') + ' ';
+    else if (res.reasons.includes('wrongHit')) txt += t('poolFoulWrong') + ' ';
+    else if (res.reasons.includes('noHit')) txt += t('poolFoulNoHit') + ' ';
+    if (res.assigned) txt += '→ ' + (res.assigned.type === 'solid' ? t('solidsWord') : t('stripesWord'));
+    return txt.trim();
   }
-
-  $('betAmount').addEventListener('input', updateActionBtn);
-  $('minusBtn').addEventListener('click', () => {
-    let v = Math.floor(+$('betAmount').value || 2);
-    if (v > 2) v = Math.max(2, v <= 10 ? v - 1 : v - 5);
-    $('betAmount').value = v; updateActionBtn();
-  });
-  $('plusBtn').addEventListener('click', () => {
-    let v = Math.floor(+$('betAmount').value || 2);
-    v = v < 10 ? v + 1 : v + 5;
-    $('betAmount').value = v; updateActionBtn();
-  });
-  document.querySelectorAll('.chip-btn').forEach(b => {
-    b.addEventListener('click', () => {
-      $('betAmount').value = b.dataset.v;
-      updateActionBtn();
+  function render() {
+    $('pGroupPill').textContent = '🎱 ' + groupName(groups.me);
+    $('poolTurn').textContent = over ? '🏁 ' + t('gameOverWord') : (turn === 'me' ? t('yourTurn') : t('oppTurn') + ' (CPU)');
+    $('poolCounts').textContent = '⚪ ' + Pool.remaining(balls, 'solid') + ' ' + t('solidsWord') + ' · 🎱 ' + Pool.remaining(balls, 'stripe') + ' ' + t('stripesWord') + ' · 8×' + Pool.remaining(balls, 'eight') + '  —  ' + t('pocketedWord') + ': ' + pocketedBy.me + ' · ' + pocketedBy.cpu;
+    $('shootBtn').disabled = over || turn !== 'me' || animating;
+    $('shootBtn').style.opacity = $('shootBtn').disabled ? '.55' : '1';
+    if (!animating) draw(balls, !over && turn === 'me');
+  }
+  function finish(w) {
+    over = true;
+    settleSolo(w === 'me');
+    render();
+    $('endTitle').textContent = w === 'me' ? t('youWon') : ('🏁 ' + t('winnerIs').replace('{name}', 'CPU'));
+    $('endText').textContent = t('pocketedWord') + ': ' + pocketedBy.me + ' · ' + pocketedBy.cpu;
+    setTimeout(() => $('endOverlay').classList.add('show'), 600);
+  }
+  function doShot(shooter, angle, power) {
+    const sim = Pool.simulateShot(balls, angle, power);
+    animateFrames(sim.frames, () => {
+      const opp = shooter === 'me' ? 'cpu' : 'me';
+      const res = Pool.resolveShot({ balls, groups }, shooter, opp, sim);
+      balls = res.balls; groups = res.groups;
+      pocketedBy[shooter] += res.pocketed.length;
+      $('poolMsg').textContent = shotMsg(res, shooter === 'me' ? t('youWord') : 'CPU');
+      if (res.winnerId) { render(); finish(res.winnerId); return; }
+      turn = res.continueTurn ? shooter : opp;
+      render();
+      if (turn === 'cpu') setTimeout(function tryCpu() { if (gamePaused) { setTimeout(tryCpu, 300); return; } cpuShot(); }, 650);
     });
-  });
-
-  /* Live Draw Simulation (HuluSport Lottery Ball Tube) */
-  function drawNumbersFair(boardTotal, drawCount) {
-    const pool = Array.from({ length: boardTotal }, (_, i) => i + 1);
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
-    }
-    return pool.slice(0, drawCount);
   }
+  function cpuShot() {
+    if (over) return;
+    const s = Pool.aiChooseShot(balls, groups, 'cpu', 'me');
+    doShot('cpu', s.angle, s.power);
+  }
+  function playerShoot() {
+    if (over || turn !== 'me' || animating || stickStrikeAt) return;
+    const pw = (+$('powerRange').value) / 100;
+    strikeStick(balls, () => doShot('me', aimAngle, pw));
+  }
+  $('shootBtn').addEventListener('click', playerShoot);
 
-  $('playBtn').addEventListener('click', () => {
-    const sp = SPECS[currentType];
-    if (myPicks.size !== sp.pick || isDrawing) return;
-
-    const bet = Math.max(2, Math.floor(+$('betAmount').value || 2));
-    if (userBalance < bet) {
-      $('resultMsg').style.color = 'var(--k-red)';
-      $('resultMsg').textContent = '⚠️ በቂ ሂሳብ የለዎትም — እባክዎ Wallet ውስጥ ገብተው ዲፖዚት ያድርጉ።';
-      return;
+  function pointerTable(e) {
+    const rect = CV.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width * 800, py = (e.clientY - rect.top) / rect.height * 400;
+    return { x: (px - M) / (800 - 2 * M) * 100, y: (py - M) / (400 - 2 * M) * 50 };
+  }
+  CV.addEventListener('pointermove', e => {
+    if (over || turn !== 'me' || animating || e.buttons === 0) return;
+    const cue = balls.find(b => b.id === 0);
+    if (!cue || cue.pocketed) return;
+    const p = pointerTable(e);
+    if (aimDrag) {
+      const mdx = p.x - aimDrag.x, mdy = p.y - aimDrag.y;
+      aimAngle += (-Math.sin(aimAngle) * mdx + Math.cos(aimAngle) * mdy) * 0.012;
+      aimDrag.x = p.x; aimDrag.y = p.y;
+      const pullU = -((p.x - (aimDrag.sx ?? p.x)) * Math.cos(aimAngle) + (p.y - (aimDrag.sy ?? p.y)) * Math.sin(aimAngle)); aimPullPx = Math.min(120, Math.max(0, pullU) * 12);
     }
+    draw(balls, true);
+  });
+  CV.addEventListener('pointerdown', e => { if (!over && turn === 'me' && !animating) { e.preventDefault(); CV.setPointerCapture(e.pointerId); const p0 = pointerTable(e); aimDrag = { x: p0.x, y: p0.y, sx: p0.x, sy: p0.y, a: aimAngle }; aimPullPx = 0; } });
+  CV.addEventListener('pointerup', () => { const wasPull = aimPullPx; aimDrag = null; if (wasPull >= 20) playerShoot(); });
+  CV.addEventListener('pointercancel', () => { aimDrag = null; });
+  $('powerRange').addEventListener('input', e => { $('powerVal').textContent = e.target.value; });
+  function bindFine(id, dir) {
+    const el = $(id); if (!el) return; let int = null;
+    const step = () => { if (over || turn !== 'me' || animating) return; aimAngle += dir * 0.008; draw(balls, true); };
+    el.addEventListener('pointerdown', e => { e.preventDefault(); step(); int = setInterval(step, 60); });
+    ['pointerup','pointerleave','pointercancel'].forEach(t => el.addEventListener(t, () => { if (int) { clearInterval(int); int = null; } }));
+  }
+  bindFine('aimLeftBtn', -1); bindFine('aimRightBtn', 1);
 
-    // Deduct bet from balance
-    userBalance -= bet;
-    $('balBtn').textContent = '💰 ' + userBalance.toLocaleString() + ' ETB';
-
-    isDrawing = true;
-    updateActionBtn();
-    $('resultMsg').textContent = '';
-    $('drawStatus').textContent = 'Drawing...';
-    $('tubeRack').innerHTML = '';
-
-    // Clear board highlights
-    document.querySelectorAll('.k-cell').forEach(c => {
-      c.classList.remove('hit', 'drawn-miss');
-    });
-
-    const drawn = drawNumbersFair(sp.board, sp.draw);
-    let idx = 0;
-    let matchCount = 0;
-
-    const timer = setInterval(() => {
-      if (idx >= drawn.length) {
-        clearInterval(timer);
-        isDrawing = false;
-        $('drawStatus').textContent = 'Completed!';
-        updateActionBtn();
-
-        // Calculate payout
-        const mult = sp.weights[matchCount] || 0;
-        if (mult > 0) {
-          const winAmt = Math.floor(bet * mult);
-          userBalance += winAmt;
-          $('balBtn').textContent = '💰 ' + userBalance.toLocaleString() + ' ETB';
-          $('resultMsg').style.color = 'var(--k-green)';
-          $('resultMsg').textContent = '🎉 ' + matchCount + ' Matches! Won +' + winAmt.toLocaleString() + ' ETB (' + mult + 'x)';
-          
-          const hitRow = document.getElementById('ptRow_' + matchCount);
-          if (hitRow) hitRow.classList.add('active-hit');
-          
-          fetch('/api/wallet-pay', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token: bbToken(), code: 'KENO_WIN', playerId: 'KENO_' + winAmt })
-          }).catch(() => {});
-        } else {
-          $('resultMsg').style.color = '#94a3b8';
-          $('resultMsg').textContent = matchCount + ' Matches — No win this round.';
-        }
-        syncBalance();
-        return;
-      }
-
-      const num = drawn[idx++];
-      const isMatch = myPicks.has(num);
-      if (isMatch) matchCount++;
-
-      // Add to 3D tube rack
-      const ball = document.createElement('div');
-      ball.className = 'drawn-3d-ball' + (isMatch ? ' is-match' : '');
-      ball.textContent = num;
-      $('tubeRack').appendChild(ball);
-      $('tubeRack').scrollLeft = $('tubeRack').scrollWidth;
-
-      // Highlight cell on board
-      const cell = document.querySelector(`.k-cell[data-n="${num}"]`);
-      if (cell) {
-        if (isMatch) cell.classList.add('hit');
-        else cell.classList.add('drawn-miss');
-      }
-    }, 280);
+  function newGame() {
+    balls = Pool.rackBalls(); groups = {}; turn = 'me'; aimAngle = 0; over = false;
+    pocketedBy = { me: 0, cpu: 0 };
+    $('endOverlay').classList.remove('show');
+    $('poolMsg').textContent = t('poolRules');
+    render();
+  }
+  $('againBtn').addEventListener('click', startPaidSolo);
+  $('newBtn').addEventListener('click', startPaidSolo);
+  $('gearBtn').addEventListener('click', () => {
+    const sel = $('themeSel');
+    const order = ['midnight', 'gold', 'ethiopia'];
+    sel.value = order[(order.indexOf(sel.value) + 1) % order.length];
+    sel.dispatchEvent(new Event('change'));
   });
 
-  renderBoard();
+  /* solo stake betting (min 2 Birr) */
+  let soloStake = 0, soloLive = false;
+  function settleSolo(won) {
+    if (!soloLive) return;
+    const s = soloStake; soloLive = false; soloStake = 0;
+    if (won && s > 0) bbSoloWin('POOL_WIN', s * 3);
+  }
+  async function startPaidSolo() {
+    const r = await bbSoloStake('POOL');
+    const m = document.getElementById('soloStakeMsg');
+    if (!r.ok) { if (m) m.textContent = r.error === 'insufficient-funds' ? '⚠️ Insufficient — deposit first' : '⚠️ Login first'; return; }
+    soloStake = r.amount; soloLive = true;
+    if (m) m.textContent = '▶ ' + r.amount + ' ETB';
+    newGame();
+  }
+  window.__bbSoloStart = startPaidSolo;
+  async function loadBal() {
+    try {
+      const fmt = n => (n || 0).toLocaleString('en-US');
+      const u = (typeof bbUser === 'function') ? bbUser() : null;
+      if (u && u.balance != null) $('balPill').textContent = '💰 ' + fmt(u.balance) + ' ETB';
+      if (typeof bbToken === 'function' && bbToken() && typeof bbMe === 'function') {
+        const me = await bbMe();
+        if (me && me.user) $('balPill').textContent = '💰 ' + fmt(me.user.balance) + ' ETB';
+      }
+    } catch (e) {}
+  }
+  window.onLangChange = () => { render(); };
+  loadBal();
+  newGame();
+
+  /* pause button (v48) */
+  let gamePaused = false;
+  function setGamePaused(p) {
+    gamePaused = !!p;
+    const ov = $('pauseOverlay'); if (ov) ov.hidden = !gamePaused;
+    const pb = $('pauseBtn'); if (pb) pb.textContent = gamePaused ? '▶' : '⏸';
+  }
+  if ($('pauseBtn')) $('pauseBtn').addEventListener('click', () => setGamePaused(!gamePaused));
+  if ($('resumeBtn')) $('resumeBtn').addEventListener('click', () => setGamePaused(false));
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setGamePaused(!gamePaused);
+  });
 </script>
 </body>
 </html>

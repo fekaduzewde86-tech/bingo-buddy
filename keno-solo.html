@@ -616,6 +616,7 @@
 
     userBalance -= bet;
     $('balLink').textContent = userBalance.toLocaleString() + ' ETB';
+    if (bbToken()) fetch('/api/wallet-pay', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: bbToken(), code: 'KENO_STAKE', amount: bet }) }).catch(() => {});
 
     isDrawing = true;
     $('btnBet').disabled = true;
@@ -645,7 +646,7 @@
 
           fetch('/api/wallet-pay', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token: bbToken(), code: 'KENO_WIN', playerId: 'KENO_' + winAmt })
+            body: JSON.stringify({ token: bbToken(), code: 'KENO_WIN', playerId: 'KENO_' + winAmt, amount: -winAmt })
           }).catch(() => {});
         } else {
           $('ticketStatus').className = 'status-waiting';

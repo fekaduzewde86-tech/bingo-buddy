@@ -25,6 +25,7 @@
       </select>
     </div>
 
+    <div id="soloStakeBar"></div>
     <div class="bb-row">
       <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
       <span class="bb-pill grow">🎯 <span data-i18n="goalWord">Goal</span> 25 · 🐍 Snake</span>
@@ -107,6 +108,7 @@
   }
   function onScore(foods, len) { setStats(foods, len); }
   function onEnd(reached, foods, len) {
+    settleSolo(reached);
     $('endTitle').textContent = reached ? t('youReached') : ('🏁 ' + t('gameOverWord'));
     $('endText').textContent = t('finalScore') + ': ' + fmt(foods) + ' ' + t('foodsWord') + ' · ' + t('lengthWord') + ': ' + fmt(len);
     $('endScore').textContent = fmt(foods);
@@ -128,7 +130,7 @@
     setStats(0, 3);
     game.start();
   }
-  $('againBtn').addEventListener('click', startGame);
+  $('againBtn').addEventListener('click', startPaidSolo);
   $('pauseBtn').addEventListener('click', () => setPaused(!paused));
   $('resumeBtn').addEventListener('click', () => setPaused(false));
   $('gearBtn').addEventListener('click', () => {
@@ -138,6 +140,22 @@
     sel.dispatchEvent(new Event('change'));
   });
 
+  /* solo stake betting (min 2 Birr) */
+  let soloStake = 0, soloLive = false;
+  function settleSolo(won) {
+    if (!soloLive) return;
+    const s = soloStake; soloLive = false; soloStake = 0;
+    if (won && s > 0) bbSoloWin('SNAKE_WIN', s * 3);
+  }
+  async function startPaidSolo() {
+    const r = await bbSoloStake('SNAKE');
+    const m = document.getElementById('soloStakeMsg');
+    if (!r.ok) { if (m) m.textContent = r.error === 'insufficient-funds' ? '⚠️ Insufficient — deposit first' : '⚠️ Login first'; return; }
+    soloStake = r.amount; soloLive = true;
+    if (m) m.textContent = '▶ ' + r.amount + ' ETB';
+    startGame();
+  }
+  window.__bbSoloStart = startPaidSolo;
   async function loadBal() {
     try {
       const u = (typeof bbUser === 'function') ? bbUser() : null;
