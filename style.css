@@ -348,8 +348,6 @@ body { overflow-anchor:none; }
 /* v61 solo stake bar */
 .solo-stake-bar { display:flex; gap:5px; align-items:center; flex-wrap:wrap; justify-content:center; margin:6px 0; min-height:36px; }
 .solo-stake-bar .solo-stake-chip { padding:7px 10px; }
-#soloStakeAmount { flex:0 0 58px; width:58px; padding:7px 4px; border-radius:9px; border:1px solid var(--panel-border); background:var(--input-bg); color:var(--text); font-weight:800; font-size:14px; text-align:center; }
+#soloStakeAmount { flex:0 1 130px; width:130px; padding:9px 6px; border-radius:9px; border:1px solid var(--panel-border); background:var(--input-bg); color:var(--text); font-weight:800; font-size:14px; text-align:center; }
 #soloStakePlay { background:var(--accent); color:#1e2440; font-size:13px; padding:8px 11px; }
 #soloStakeMsg { font-size:12px; }
-body:has(#soloStakeBar) .bb-frame.sq { width:min(100%, max(180px, calc(100vh - 340px))); width:min(100%, max(180px, calc(100svh - 340px))); }
-body:has(#soloStakeBar) .bb-frame.tall { width:min(100%, max(160px, calc(50vh - 156px))); width:min(100%, max(160px, calc(50svh - 156px))); }

@@ -705,7 +705,7 @@ async function apiGet(u, res) {
     return send(res, 200, { deposits: list, withdrawals: wList });
   }
   if (u.pathname === '/api/healthz') {
-    return send(res, 200, { ok: true, version: 'v62', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
+    return send(res, 200, { ok: true, version: 'v63', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
   }
   if (u.pathname === '/api/lobby') {
     const list = [...rooms.values()]
@@ -931,13 +931,11 @@ async function apiPost(u, req, res) {
     if (!amt || !isFinite(amt)) return send(res, 400, { error: 'bad-amount' });
     if (amt > 0) {
       if (amt < 2) return send(res, 400, { error: 'min-stake-2' });
-      if (amt > 10000) return send(res, 400, { error: 'max-stake' });
       if ((user.balance || 0) < amt) return send(res, 400, { error: 'insufficient-funds' });
       user.balance -= amt;
       addLedger(user, 'game-stake', -amt, body.code ? 'Game ' + body.code : 'Game play');
     } else {
       const prize = -amt;
-      if (prize > 50000) return send(res, 400, { error: 'max-win' });
       user.balance = (user.balance || 0) + prize;
       addLedger(user, 'game-win', prize, body.code ? 'Win ' + body.code : 'Game win');
     }

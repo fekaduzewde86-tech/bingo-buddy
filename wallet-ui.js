@@ -245,7 +245,6 @@ function bbSoloStakeValue() {
   const inp = document.getElementById('soloStakeAmount');
   let v = Math.floor(+(inp ? inp.value : 0) || 0);
   if (!v || v < 2) v = 2;
-  if (v > 10000) v = 10000;
   if (inp) inp.value = v;
   return v;
 }
@@ -282,9 +281,9 @@ function bbRenderSoloStakeBar() {
   if (!host || host.dataset.done) return;
   host.dataset.done = '1';
   host.innerHTML =
-    '<div class="solo-stake-bar"><span>\u{1F48E}</span>' +
-    [2, 5, 10, 20].map(function (v) { return '<button type="button" class="mini-btn solo-stake-chip" data-v="' + v + '">' + v + '</button>'; }).join('') +
-    '<input id="soloStakeAmount" type="number" min="2" step="1" value="2" aria-label="Stake ETB">' +
+    '<div class="solo-stake-bar"><span>\u{1F48E} Stake:</span>' +
+    '<input id="soloStakeAmount" type="number" min="2" step="1" value="2" placeholder="Any amount" aria-label="Stake ETB">' +
+    '<span>ETB</span>' +
     '<button type="button" class="mini-btn" id="soloStakePlay">\u{25B6} Play</button>' +
     '<span id="soloStakeMsg" class="hint"></span></div>';
   host.querySelectorAll('.solo-stake-chip').forEach(function (b) {
