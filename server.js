@@ -706,7 +706,7 @@ async function apiGet(u, res) {
     return send(res, 200, { deposits: list, withdrawals: wList });
   }
   if (u.pathname === '/api/healthz') {
-    return send(res, 200, { ok: true, version: 'v67', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
+    return send(res, 200, { ok: true, version: 'v68', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
   }
   if (u.pathname === '/api/lobby') {
     const list = [...rooms.values()]
@@ -788,23 +788,30 @@ async function apiPost(u, req, res) {
     const parsed = ocr ? parsePaymentText(ocr) : { amount: null, ref: null };
     const sms = String(body.sms || '').slice(0, 3000);
     const smsParsed = sms ? parsePaymentText(sms) : { amount: null, ref: null };
-    const dep = { id: key().slice(0, 10), userId: user.id, amount, ref: ref || parsed.ref || smsParsed.ref || null, img, ocr, sms: sms || null, mismatch: !!((parsed.amount && parsed.amount !== amount) || (smsParsed.amount && smsParsed.amount !== amount)), status: 'pending', createdAt: Date.now() };
+    const imgHash = img ? (() => { let h = 5381; for (let i = 0; i < img.length; i++) h = ((h << 5) + h + img.charCodeAt(i)) | 0; return 'h' + (h >>> 0).toString(36) + '_' + img.length; })() : null;
+    const dep = { id: key().slice(0, 10), userId: user.id, amount, ref: ref || parsed.ref || smsParsed.ref || null, img, ocr, sms: sms || null, imgHash, mismatch: !!((parsed.amount && parsed.amount !== amount) || (smsParsed.amount && smsParsed.amount !== amount)), status: 'pending', createdAt: Date.now() };
     deposits.push(dep); saveData();
     const AUTO_MAX = 10000;
-    if (dep.status === 'pending' && amount <= AUTO_MAX) {
+    if (dep.status === 'pending' && (amount <= AUTO_MAX || img)) {
       const refFree = r => !!r && !usedRefs.has(r) && !deposits.some(d => d.id !== dep.id && d.ref === r);
+      const imgUsed = imgHash && deposits.some(d => d.id !== dep.id && d.imgHash === imgHash);
       const smsDigits = sms.replace(/[^0-9]/g, '');
       const tbShort = PAYMENT.telebirr.slice(-9);
       const cbeTail = PAYMENT.cbe.slice(-4);
       const smsHasAccount = smsDigits.includes(tbShort) || smsDigits.includes(PAYMENT.cbe) || (/(?:cbe|commercial|1\*+)/i.test(sms) && sms.includes(cbeTail));
       let via = null, useRef = null;
-      if (sms && smsParsed.amount === amount && smsParsed.ref && refFree(smsParsed.ref) && (!ref || ref === smsParsed.ref) && smsHasAccount) {
+      if (sms && amount <= AUTO_MAX && smsParsed.amount === amount && smsParsed.ref && refFree(smsParsed.ref) && (!ref || ref === smsParsed.ref) && smsHasAccount) {
         via = 'sms-auto'; useRef = smsParsed.ref;
-      } else if (img && (parsed.amount === amount || (parsed.ref && ref && parsed.ref === ref && parsed.amount >= 5)) && (parsed.ref || ref)) {
+      } else if (img && amount <= AUTO_MAX && (parsed.amount === amount || (parsed.ref && ref && parsed.ref === ref && parsed.amount >= 5)) && (parsed.ref || ref)) {
         const candidateRef = parsed.ref || ref;
         if (refFree(candidateRef) && (!ref || !parsed.ref || ref === parsed.ref) && /\d/.test(candidateRef) && candidateRef.length >= 6) {
           if (parsed.amount !== amount) dep.amount = Math.min(amount, parsed.amount); // ref matched: credit no more than the receipt amount
           via = 'ocr-auto'; useRef = candidateRef;
+        }
+      } else if (img && !imgUsed) {
+        const candidateRef = ref || parsed.ref || smsParsed.ref;
+        if (!candidateRef || (refFree(candidateRef) && /\d/.test(candidateRef) && candidateRef.length >= 6)) {
+          via = 'screenshot-auto'; useRef = candidateRef || null;
         }
       }
       if (via) { creditDeposit(dep, via, useRef); saveData(); }
