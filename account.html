@@ -61,7 +61,9 @@
 <script>
   initI18n(); initTheme();
   const $ = id => document.getElementById(id);
-  if (bbToken()) location.href = 'wallet.html';
+  if (bbToken()) {
+    bbMe().then(me => { if (me) location.href = 'wallet.html'; });
+  }
 
   function show(mode) {
     $('signupPanel').hidden = mode !== 'signup';
