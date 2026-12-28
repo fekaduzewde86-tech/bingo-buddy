@@ -100,10 +100,11 @@ function bbLoadTesseract() {
 function bbParseReceiptText(t) {
   t = String(t || '');
   const lines = t.split(/\r?\n/);
-  const cleanLines = lines.filter(ln => !/(?:balance|avail(?:able)?|fee|charge|vat|tax|commission|ቀሪ|ክፍያ)/i.test(ln)).join('\n');
+  const cleanLines = lines.filter(ln => !/(?:balance|avail(?:able)?|fee|charge|vat|tax|commission|ቀሪ|ክፍያ)/i.test(ln) && !/\d{4}[/\-]\d{1,2}[/\-]\d{1,2}/.test(ln) && !/\d{1,2}:\d{2}:\d{2}/.test(ln)).join('\n');
   function findAmount(str) {
-    const m = str.match(/(?:ETB|birr|br\.?)[ \t]*[:\-]?[ \t]*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i)
-           || str.match(/[\-\+]?[ \t]*([0-9][0-9,]*(?:\.[0-9]{1,2})?)[ \t]*\(?(?:ETB|birr|br\.?)\)?/i);
+    const m = str.match(/-[ \t]*([0-9][0-9,]*(?:.\[0-9]{1,2})?)[ \t]*\?[ \t]*(?:ETB|birr|br\.?)/i)
+           || str.match(/(?:ETB|birr|br\.)[ \t]*[:\-]?[ \t]*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i)
+           || str.match(/[\-+]?[ \t]*([0-9][0-9,]*(?:.\[0-9]{1,2})?)[ \t]*\?(?:ETB|birr|br\.?)\)?/i);
     if (m) {
       const v = Math.floor(parseFloat(m[1].replace(/,/g, '')));
       if (v >= 5 && v <= 500000) return v;
@@ -120,7 +121,7 @@ function bbParseReceiptText(t) {
     }
   }
   let ref = null;
-  const rm = t.match(/(?:ref(?:erence)?|trans(?:action)?[ \t]*(?:no\.?|number|id|code)|txn[ \t]*(?:id|no\.?)|receipt[ \t]*(?:no\.?|number)|invoice[ \t]*(?:no\.?|number))[ \t]*(?:is|:|#)?[ \t]*([A-Za-z0-9][A-Za-z0-9\-]{5,24})/i);
+  const rm = t.match(/(?:ref(?:erence)?|trans(?:action)?[ \t]*(?:no\.?|number|id|code)|txn[ \t]*(?:id|no\.?)|receipt[ \t]*(?:no\.?|number)|invoice[ \t]*(?:no\.?|number)|የግብይት[ \t]*ቁጥር|ግብይት[ \t]*ቁጥር)[ \t]*(?:is|:|#)?[ \t]*([A-Za-z0-9][A-Za-z0-9\-]{5,24})/i);
   if (rm) {
     const cand = rm[1].toUpperCase().replace(/[^A-Z0-9]/g, '');
     if (cand.length >= 6 && !/^(?:09\d{8}|251\d{9}|1000\d{9})$/.test(cand) && /\d/.test(cand)) ref = cand;
@@ -281,9 +282,8 @@ function bbRenderSoloStakeBar() {
   if (!host || host.dataset.done) return;
   host.dataset.done = '1';
   host.innerHTML =
-    '<div class="solo-stake-bar"><span>\u{1F48E} Stake:</span>' +
+    '<div class="solo-stake-bar"><span>\u{1F48E} Amount (ETB):</span>' +
     '<input id="soloStakeAmount" type="number" min="2" step="1" value="2" placeholder="Any amount" aria-label="Stake ETB">' +
-    '<span>ETB</span>' +
     '<button type="button" class="mini-btn" id="soloStakePlay">\u{25B6} Play</button>' +
     '<span id="soloStakeMsg" class="hint"></span></div>';
   host.querySelectorAll('.solo-stake-chip').forEach(function (b) {

@@ -74,6 +74,7 @@
 
         <label style="font-size:10px; margin-bottom:1px; display:block;">📸 Receipt / SMS</label>
         <input id="receiptFile" type="file" accept="image/*" style="font-size:9px; width:100%; margin-bottom:3px;">
+        <textarea id="depSms" rows="2" placeholder="Paste payment SMS here… (optional)" style="width:100%; font-size:10px; margin-bottom:3px; box-sizing:border-box;"></textarea>
         <div style="display:flex; gap:4px; margin-bottom:3px;">
           <input id="amount" type="number" min="5" step="1" value="50" style="width:45px; padding:3px; font-size:11px;" placeholder="Amt">
           <input id="depRef" type="text" placeholder="FT Code..." style="text-transform:uppercase; flex:1; padding:3px; font-size:11px;">
@@ -164,6 +165,11 @@
   load();
 
   bbBindReceipt('receiptFile', { amountEl: 'amount', refEl: 'depRef', msgEl: 'ocrMsg', imgKey: '__depImg', ocrKey: '__depOcr' });
+  $('depSms').addEventListener('input', () => {
+    const parsed = bbParseReceiptText($('depSms').value);
+    if (parsed.amount) $('amount').value = parsed.amount;
+    if (parsed.ref) $('depRef').value = parsed.ref;
+  });
 
   $('depositBtn').addEventListener('click', async () => {
     $('depMsg').textContent = '';
@@ -173,7 +179,7 @@
     try {
       const r = await fetch('/api/deposit-request', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: bbToken(), amount, ref: $('depRef').value.trim(), img: window.__depImg || '', ocr: window.__depOcr || '' })
+        body: JSON.stringify({ token: bbToken(), amount, ref: $('depRef').value.trim(), img: window.__depImg || '', ocr: window.__depOcr || '', sms: $('depSms') ? $('depSms').value.trim() : '' })
       });
       const d = await r.json();
       if (r.ok && d.ok) {

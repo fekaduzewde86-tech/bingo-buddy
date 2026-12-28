@@ -132,10 +132,11 @@ function normalizeRef(r) { return String(r || '').toUpperCase().replace(/[^A-Z0-
 function parsePaymentText(text) {
   const t = String(text || '');
   const lines = t.split(/\r?\n/);
-  const cleanLines = lines.filter(ln => !/(?:balance|avail(?:able)?|fee|charge|vat|tax|commission|ቀሪ|ክፍያ)/i.test(ln)).join('\n');
+  const cleanLines = lines.filter(ln => !/(?:balance|avail(?:able)?|fee|charge|vat|tax|commission|ቀሪ|ክፍያ)/i.test(ln) && !/\d{4}[/\-]\d{1,2}[/\-]\d{1,2}/.test(ln) && !/\d{1,2}:\d{2}:\d{2}/.test(ln)).join('\n');
   function findAmount(str) {
-    const m = str.match(/(?:ETB|birr|br\.?)[ \t]*[:\-]?[ \t]*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i)
-           || str.match(/[\-\+]?[ \t]*([0-9][0-9,]*(?:\.[0-9]{1,2})?)[ \t]*\(?(?:ETB|birr|br\.?)\)?/i);
+    const m = str.match(/-[ \t]*([0-9][0-9,]*(?:.\[0-9]{1,2})?)[ \t]*\?[ \t]*(?:ETB|birr|br\.?)/i)
+           || str.match(/(?:ETB|birr|br\.)[ \t]*[:\-]?[ \t]*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i)
+           || str.match(/[\-+]?[ \t]*([0-9][0-9,]*(?:.\[0-9]{1,2})?)[ \t]*\?(?:ETB|birr|br\.?)\)?/i);
     if (m) {
       const v = Math.floor(parseFloat(m[1].replace(/,/g, '')));
       if (v >= 5 && v <= 500000) return v;
@@ -152,7 +153,7 @@ function parsePaymentText(text) {
     }
   }
   let ref = null;
-  const rm = t.match(/(?:ref(?:erence)?|trans(?:action)?[ \t]*(?:no\.?|number|id|code)|txn[ \t]*(?:id|no\.?)|receipt[ \t]*(?:no\.?|number)|invoice[ \t]*(?:no\.?|number))[ \t]*(?:is|:|#)?[ \t]*([A-Za-z0-9][A-Za-z0-9\-]{5,24})/i);
+  const rm = t.match(/(?:ref(?:erence)?|trans(?:action)?[ \t]*(?:no\.?|number|id|code)|txn[ \t]*(?:id|no\.?)|receipt[ \t]*(?:no\.?|number)|invoice[ \t]*(?:no\.?|number)|የግብይት[ \t]*ቁጥር|ግብይት[ \t]*ቁጥር)[ \t]*(?:is|:|#)?[ \t]*([A-Za-z0-9][A-Za-z0-9\-]{5,24})/i);
   if (rm) {
     const cand = normalizeRef(rm[1]);
     if (cand.length >= 6 && !/^(?:09\d{8}|251\d{9}|1000\d{9})$/.test(cand) && /\d/.test(cand)) ref = cand;
@@ -799,9 +800,10 @@ async function apiPost(u, req, res) {
       let via = null, useRef = null;
       if (sms && smsParsed.amount === amount && smsParsed.ref && refFree(smsParsed.ref) && (!ref || ref === smsParsed.ref) && smsHasAccount) {
         via = 'sms-auto'; useRef = smsParsed.ref;
-      } else if (img && parsed.amount === amount && (parsed.ref || ref)) {
+      } else if (img && (parsed.amount === amount || (parsed.ref && ref && parsed.ref === ref && parsed.amount >= 5)) && (parsed.ref || ref)) {
         const candidateRef = parsed.ref || ref;
         if (refFree(candidateRef) && (!ref || !parsed.ref || ref === parsed.ref) && /\d/.test(candidateRef) && candidateRef.length >= 6) {
+          if (parsed.amount !== amount) dep.amount = Math.min(amount, parsed.amount); // ref matched: credit no more than the receipt amount
           via = 'ocr-auto'; useRef = candidateRef;
         }
       }
