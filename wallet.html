@@ -11,123 +11,100 @@
 <meta name="theme-color" content="#141e30">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
-  .dep-step { background: rgba(255,255,255,0.05); border: 1px solid var(--panel-border); border-radius: 14px; padding: 14px; margin-bottom: 14px; }
-  .dep-step-title { font-size: 15px; font-weight: 900; margin: 0 0 10px; color: var(--accent); display: flex; align-items: center; gap: 6px; }
-  .pay-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--input-bg); border: 1px solid var(--panel-border); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; }
-  .pay-card:last-child { margin-bottom: 0; }
-  .pay-info { display: flex; flex-direction: column; min-width: 0; }
-  .pay-label { font-size: 12px; opacity: 0.8; font-weight: 700; }
-  .pay-num { font-size: 20px; font-weight: 900; letter-spacing: 0.5px; color: var(--text); font-variant-numeric: tabular-nums; word-break: break-all; }
-  .copy-big { background: var(--accent); color: #111; border: none; border-radius: 10px; padding: 10px 14px; font-weight: 900; font-size: 14px; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
-  .copy-big.copied { background: #27ae60; color: #fff; }
-  .sms-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-  .preview-img { max-width: 100%; max-height: 180px; border-radius: 10px; margin-top: 8px; border: 1px solid var(--panel-border); display: block; }
-  .w-warn { background: rgba(243, 156, 18, 0.15); border: 1px solid rgba(243, 156, 18, 0.45); border-radius: 10px; padding: 10px 12px; font-size: 13px; font-weight: 700; margin-bottom: 10px; color: #f5b041; }
+  body { overflow-x: hidden; }
+  .app { max-width: 480px; margin: 0 auto; padding: 8px 12px; }
+  .compact-box { background: var(--panel-bg); border: 1px solid var(--panel-border); border-radius: 12px; padding: 10px; margin-bottom: 8px; }
+  .pay-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .pay-chip { background: var(--input-bg); border: 1px solid var(--panel-border); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; justify-content: space-between; }
+  .pay-chip-num { font-size: 14px; font-weight: 900; color: var(--text); word-break: break-all; }
+  .mini-copy { background: var(--accent); color: #111; border: none; border-radius: 6px; padding: 4px 8px; font-weight: 900; font-size: 11px; cursor: pointer; margin-top: 4px; }
+  .mini-copy.copied { background: #27ae60; color: #fff; }
+  .row-flex { display: flex; gap: 6px; align-items: center; }
 </style>
 </head>
 <body data-theme="midnight">
 <div class="app">
-  <div class="topbar">
-    <a class="backlink" href="index.html" data-i18n="backHome"></a>
+  <!-- Top bar -->
+  <div class="topbar" style="margin-bottom:4px; min-height:32px;">
+    <a class="backlink" href="index.html" style="font-size:13px;" data-i18n="backHome">← Home</a>
     <div class="spacer"></div>
     <div class="controls">
-      <select id="themeSel" class="mini-select">
-        <option value="midnight" data-i18n="thMidnight"></option>
-        <option value="gold" data-i18n="thGold"></option>
-        <option value="ethiopia" data-i18n="thEthiopia"></option>
-      </select>
-      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+      <button id="logoutBtn" class="mini-btn" style="padding:2px 8px; font-size:11px;" type="button" data-i18n="logout">Logout</button>
     </div>
   </div>
 
-  <div class="panel-box center">
-    <h3 id="userName" style="min-height:1.5em;">👤</h3>
-    <p class="hint" data-i18n="balanceWord"></p>
-    <div style="font-size:42px;font-weight:900;color:var(--accent);font-variant-numeric:tabular-nums;"><span id="balanceVal">0</span> <span style="font-size:20px;">Birr</span></div>
-    <button class="mini-btn" id="logoutBtn" type="button" data-i18n="logout"></button>
+  <!-- Balance Box -->
+  <div class="compact-box center" style="padding:8px;">
+    <div id="userName" style="font-size:13px; font-weight:800;">👤 User</div>
+    <div style="font-size:28px; font-weight:900; color:var(--accent); line-height:1.2;"><span id="balanceVal">0</span> <span style="font-size:14px;">Birr</span></div>
   </div>
 
-  <div class="panel-box">
-    <h3 data-i18n="depositWord">Deposit</h3>
-
-    <div class="dep-step">
-      <p class="dep-step-title" data-i18n="depositStep1Word">1️⃣ ገንዘብ ወደዚህ ይላኩ (Copy ይንኩ)</p>
-      <div class="pay-card">
-        <div class="pay-info">
-          <span class="pay-label">📱 Telebirr (ቴሌብር)</span>
-          <span class="pay-num" id="tbNum">0956202120</span>
+  <!-- Deposit & Withdraw Grid (Clean & Hidden Restrictions until click) -->
+  <div style="display:grid; grid-template-columns: 1fr 1fr; gap:8px;">
+    
+    <!-- LEFT: DEPOSIT -->
+    <div class="compact-box" style="margin-bottom:0;">
+      <h4 style="margin:0 0 4px; font-size:13px; color:var(--accent);" data-i18n="depositWord">Deposit</h4>
+      <div class="pay-grid" style="grid-template-columns: 1fr;">
+        <div class="pay-chip">
+          <span style="font-size:10px; opacity:0.8; font-weight:700;">📱 Telebirr</span>
+          <span class="pay-chip-num" id="tbNum">0956202120</span>
+          <button type="button" class="mini-copy" id="copyTbBtn">📋 Copy</button>
         </div>
-        <button type="button" class="copy-big" id="copyTbBtn">📋 Copy</button>
+        <div class="pay-chip">
+          <span style="font-size:10px; opacity:0.8; font-weight:700;">🏦 CBE</span>
+          <span class="pay-chip-num" id="cbeNum">1000187206158</span>
+          <button type="button" class="mini-copy" id="copyCbeBtn">📋 Copy</button>
+        </div>
       </div>
-      <div class="pay-card">
-        <div class="pay-info">
-          <span class="pay-label">🏦 CBE (ንግድ ባንክ)</span>
-          <span class="pay-num" id="cbeNum">1000187206158</span>
+      
+      <div style="margin-top:6px;">
+        <label style="font-size:11px; margin-bottom:2px; display:block;">📸 Screenshot / SMS</label>
+        <input id="receiptFile" type="file" accept="image/*" style="font-size:10px; width:100%; margin-bottom:4px;">
+        <div class="row-flex" style="gap:4px;">
+          <input id="amount" type="number" min="5" step="1" value="50" style="width:50px; padding:4px; font-size:12px;" placeholder="Amt">
+          <input id="depRef" type="text" placeholder="FT Code..." style="text-transform:uppercase; flex:1; padding:4px; font-size:12px;">
         </div>
-        <button type="button" class="copy-big" id="copyCbeBtn">📋 Copy</button>
+        <button class="btn" id="depositBtn" style="padding:6px; font-size:12px; margin-top:6px; width:100%;">Deposit Now</button>
+        <p class="msg" id="depMsg" style="font-size:10px; margin:2px 0 0; text-align:center;"></p>
       </div>
     </div>
 
-    <div class="dep-step">
-      <p class="dep-step-title" data-i18n="depositStep2Word">2️⃣ የከፈሉበትን ስክሪንሾት ወይም SMS እዚህ ያስገቡ</p>
-      <label>
-        <span data-i18n="receiptScreenshotWord">📸 የደረሰኝ ስክሪንሾት (Receipt Screenshot)</span>
-        <input id="receiptFile" type="file" accept="image/*">
-      </label>
-      <img id="receiptPreview" class="preview-img" hidden alt="Receipt preview">
-      <p class="msg" id="ocrMsg"></p>
-      <pre id="ocrText" hidden style="white-space:pre-wrap;font-size:11px;max-height:110px;overflow:auto;"></pre>
-
-      <div style="margin-top:10px;">
-        <div class="sms-row">
-          <span style="font-size:13px;font-weight:700;" data-i18n="pasteSmsWord">✉️ ወይም የክፍያ SMS እዚህ Paste ያድርጉ</span>
-          <button type="button" class="mini-btn" id="pasteSmsBtn">📋 Paste SMS</button>
-        </div>
-        <textarea id="depSms" rows="3" style="width:100%;padding:10px;border-radius:10px;background:var(--input-bg);color:var(--text);border:1px solid var(--panel-border);font-family:inherit;box-sizing:border-box;" data-i18n-ph="pasteSmsPh" placeholder="የቴሌብር ወይም የባንክ SMS እዚህ Paste ያድርጉ..."></textarea>
-      </div>
-
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
-        <label style="margin:0;"><span data-i18n="amountLabel">መጠን (Birr)</span><input id="amount" type="number" min="5" step="1" value="50"></label>
-        <label style="margin:0;"><span data-i18n="transactionCodeWord">Transaction Code</span><input id="depRef" type="text" placeholder="FT..." style="text-transform:uppercase;"></label>
-      </div>
-    </div>
-
-    <button class="btn" id="depositBtn" data-i18n="depositWord" style="width:100%;font-size:17px;">💰 Deposit Now</button>
-    <p class="hint" data-i18n="autoDepositNote">3️⃣ ከነኩ በኋላ ሲስተሙ ስክሪንሾቱን/SMS-ውን አንብቦ ወዲያውኑ ወደ ሂሳብዎ ይጨምራል።</p>
-    <p class="hint">🎁 የመጀመሪያ ዲፖዚት <b>50% ቦነስ</b> ያገኛሉ! (ዲፖዚቱን + ቦነሱን 2 እጥፍ ሲጫወቱ ማውጣት ይከፈታል።)</p>
-    <p class="msg" id="depMsg" style="font-weight:800;"></p>
-  </div>
-
-  <div class="panel-box">
-    <h3>💸 Withdraw (ገንዘብ ማውጣት)</h3>
-    <p class="hint">ዝቅተኛው የማውጣት መጠን <b>100 Birr</b> ነው።</p>
-    <div id="wBonusWarn" class="w-warn" hidden></div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-      <label style="margin:0;"><span>መንገድ (Method)</span>
-        <select id="wMethod" style="width:100%;padding:10px;border-radius:10px;background:var(--input-bg);color:var(--text);border:1px solid var(--panel-border);">
-          <option value="telebirr">📱 Telebirr</option>
-          <option value="cbe">🏦 CBE (ንግድ ባንክ)</option>
+    <!-- RIGHT: WITHDRAW (Clean, no warning banner upfront) -->
+    <div class="compact-box" style="margin-bottom:0; display:flex; flex-direction:column; justify-content:space-between;">
+      <div>
+        <h4 style="margin:0 0 4px; font-size:13px; color:#f5b041;">💸 Withdraw</h4>
+        
+        <label style="font-size:11px; margin-bottom:1px; display:block;">Method</label>
+        <select id="wMethod" style="width:100%; padding:3px; font-size:11px; background:var(--input-bg); color:var(--text); border:1px solid var(--panel-border); border-radius:6px; margin-bottom:4px;">
+          <option value="telebirr">Telebirr</option>
+          <option value="cbe">CBE Bank</option>
         </select>
-      </label>
-      <label style="margin:0;"><span>መጠን (Min 100)</span><input id="wAmount" type="number" min="100" step="1" value="100"></label>
+
+        <label style="font-size:11px; margin-bottom:1px; display:block;">Amount (Birr)</label>
+        <input id="wAmount" type="number" min="100" step="1" value="100" style="width:100%; padding:4px; font-size:12px; margin-bottom:4px;">
+
+        <label style="font-size:11px; margin-bottom:1px; display:block;">Account & Name</label>
+        <input id="wAccount" type="text" placeholder="Phone/Bank No" style="width:100%; padding:4px; font-size:11px; margin-bottom:2px;">
+        <input id="wName" type="text" placeholder="Full Name" style="width:100%; padding:4px; font-size:11px;">
+      </div>
+      
+      <div>
+        <button class="btn" id="withdrawBtn" style="padding:6px; font-size:12px; margin-top:6px; width:100%; background:#d97706;">Withdraw</button>
+        <p class="msg" id="wMsg" style="font-size:10px; margin:2px 0 0; text-align:center;"></p>
+      </div>
     </div>
-    <label style="margin-top:10px;"><span>የእርሶ ስልክ / የባንክ ቁጥር</span><input id="wAccount" type="text" placeholder="09... ወይም 1000..."></label>
-    <label><span>የአካውንቱ ባለቤት ሙሉ ስም</span><input id="wName" type="text" placeholder="ሙሉ ስም..."></label>
-    <button class="btn" id="withdrawBtn" style="width:100%;font-size:16px;">💸 Withdraw Now</button>
-    <p class="msg" id="wMsg" style="font-weight:800;"></p>
+
   </div>
 
-  <div class="panel-box">
-    <h3 data-i18n="myTransactions"></h3>
-    <ul class="plist" id="ledgerList" style="min-height:110px;"><li>…</li></ul>
-    <h3 style="margin-top:12px;">Deposits</h3>
-    <ul class="plist" id="depositList" style="min-height:72px;"><li>…</li></ul>
-    <h3 style="margin-top:12px;">Withdrawals</h3>
-    <ul class="plist" id="withdrawList" style="min-height:72px;"><li>…</li></ul>
+  <!-- History compact preview -->
+  <div class="compact-box" style="margin-top:8px; padding:8px;">
+    <div style="display:flex; justify-content:space-between; font-size:11px; font-weight:800; opacity:0.8;">
+      <span>Recent Transactions</span>
+      <a href="wallet-admin.html" style="color:var(--accent);">Admin Panel →</a>
+    </div>
+    <ul class="plist" id="ledgerList" style="font-size:11px; max-height:60px; overflow-y:auto; margin:4px 0 0; padding-left:12px;"><li>—</li></ul>
   </div>
-
-  <p class="center"><a class="hint" href="wallet-admin.html" data-i18n="hostVerifyDeposits"></a></p>
-  <p class="fineprint" data-i18n="fineprint"></p>
 </div>
 
 <script src="app.js"></script>
@@ -147,40 +124,18 @@
       const val = numEl.textContent.trim();
       const ok = await bbCopyText(val);
       if (ok) {
-        const old = btn.textContent;
-        btn.textContent = '✓ Copied!';
+        btn.textContent = '✓';
         btn.classList.add('copied');
-        setTimeout(() => { btn.textContent = old; btn.classList.remove('copied'); }, 1800);
-      } else {
-        alert('Copy: ' + val);
+        setTimeout(() => { btn.textContent = '📋 Copy'; btn.classList.remove('copied'); }, 1500);
       }
     });
   }
   bindCopyCard('copyTbBtn', 'tbNum');
   bindCopyCard('copyCbeBtn', 'cbeNum');
 
-  $('pasteSmsBtn').addEventListener('click', async () => {
-    try {
-      if (navigator.clipboard && navigator.clipboard.readText) {
-        const txt = await navigator.clipboard.readText();
-        if (txt) {
-          $('depSms').value = txt;
-          $('depSms').dispatchEvent(new Event('input'));
-          return;
-        }
-      }
-    } catch (e) {}
-    $('depSms').focus();
-    alert('ሳጥኑ ውስጥ ተጭነው Paste የሚለውን ይንኩ።');
-  });
-
   async function load() {
     const me = await bbMe();
-    if (!me) {
-      if (!bbToken()) { location.href = 'account.html'; return; }
-      $('userName').textContent = '⏳ ሰርቨሩ እየተነሳ ነው... ትንሽ ቆይተው Refresh ያድርጉ።';
-      return;
-    }
+    if (!me) { if (!bbToken()) location.href = 'account.html'; return; }
     $('userName').textContent = '👤 ' + me.user.name;
     $('balanceVal').textContent = me.user.balance || 0;
     if (!$('wAccount').value && me.user.phone) $('wAccount').value = me.user.phone;
@@ -188,88 +143,41 @@
     if (me.payment && me.payment.telebirr) $('tbNum').textContent = me.payment.telebirr;
     if (me.payment && me.payment.cbe) $('cbeNum').textContent = me.payment.cbe;
 
-    if (me.withdrawInfo && me.withdrawInfo.remainingPlay > 0) {
-      $('wBonusWarn').hidden = false;
-      $('wBonusWarn').textContent = '🔒 ቦነስ ስላለ ገንዘብ ለማውጣት ቢያንስ ' + me.withdrawInfo.remainingPlay + ' Birr ተጨማሪ ጌም መጫወት ይቀርዎታል (' + me.withdrawInfo.played + ' / ' + me.withdrawInfo.required + ' Birr ተጫውተዋል)።';
-    } else {
-      $('wBonusWarn').hidden = true;
-    }
-
     $('ledgerList').innerHTML = (me.ledger || []).map(l =>
       '<li>' + bbEsc(l.note || l.type) + ' · <b style="color:' + (l.amount >= 0 ? '#27ae60' : '#e74c3c') + ';">' + (l.amount > 0 ? '+' : '') + l.amount + ' Birr</b></li>'
     ).join('') || '<li>—</li>';
-    $('depositList').innerHTML = (me.deposits || []).map(d => {
-      const st = d.status === 'credited' ? t('depositCredited') : d.status === 'rejected' ? t('depositRejected') : t('depositPending');
-      return '<li>' + d.amount + ' Birr · ' + st + '</li>';
-    }).join('') || '<li>—</li>';
-    $('withdrawList').innerHTML = (me.withdrawals || []).map(w => {
-      const st = w.status === 'paid' ? '✅ Paid' : w.status === 'rejected' ? '❌ Rejected (Refunded)' : '⏳ Pending';
-      return '<li>' + w.amount + ' Birr (' + w.method.toUpperCase() + ') · ' + st + '</li>';
-    }).join('') || '<li>—</li>';
   }
   load();
 
-  bbBindReceipt('receiptFile', { amountEl: 'amount', refEl: 'depRef', msgEl: 'ocrMsg', textEl: 'ocrText', previewEl: 'receiptPreview', imgKey: '__depImg', ocrKey: '__depOcr' });
-  $('depSms').addEventListener('input', () => {
-    const parsed = bbParseReceiptText($('depSms').value);
-    if (parsed.amount) $('amount').value = parsed.amount;
-    if (parsed.ref) $('depRef').value = parsed.ref;
-  });
+  bbBindReceipt('receiptFile', { amountEl: 'amount', refEl: 'depRef', msgEl: 'ocrMsg', imgKey: '__depImg', ocrKey: '__depOcr' });
 
   $('depositBtn').addEventListener('click', async () => {
     $('depMsg').textContent = '';
     const amount = Math.floor(+$('amount').value || 0);
-    if (amount < 5) { $('depMsg').textContent = t('errGeneric'); return; }
-    const btn = $('depositBtn'), oldText = btn.textContent;
-    btn.disabled = true; btn.textContent = '⏳ Checking...';
+    if (amount < 5) { $('depMsg').textContent = 'Min 5 Birr'; return; }
+    const btn = $('depositBtn'); btn.disabled = true; btn.textContent = '...';
     try {
       const r = await fetch('/api/deposit-request', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ token: bbToken(), amount, ref: $('depRef').value.trim(), img: window.__depImg || '', ocr: window.__depOcr || '', sms: $('depSms').value.trim() })
+        body: JSON.stringify({ token: bbToken(), amount, ref: $('depRef').value.trim(), img: window.__depImg || '', ocr: window.__depOcr || '' })
       });
       const d = await r.json();
       if (r.ok && d.ok) {
-        if (d.deposit && d.deposit.status === 'credited') {
-          $('depMsg').style.color = '#27ae60';
-          $('depMsg').textContent = '✅ ' + t('depositAutoCredited');
-        } else {
-          $('depMsg').style.color = 'var(--accent)';
-          $('depMsg').textContent = '⏳ ' + t('depositPending');
-        }
-        window.__depImg = ''; window.__depOcr = '';
-        $('receiptFile').value = '';
-        $('receiptPreview').hidden = true;
-        $('depSms').value = ''; $('depRef').value = '';
-        $('ocrMsg').textContent = ''; $('ocrText').hidden = true;
+        $('depMsg').textContent = d.deposit && d.deposit.status === 'credited' ? '✅ Credited!' : '⏳ Pending';
+        window.__depImg = ''; window.__depOcr = ''; $('receiptFile').value = ''; $('depRef').value = '';
         load();
-      } else if (d && d.error === 'ref-used') {
-        $('depMsg').style.color = '#e74c3c'; $('depMsg').textContent = t('refUsedWord');
-      } else {
-        $('depMsg').style.color = '#e74c3c'; $('depMsg').textContent = t('errGeneric');
-      }
-    } catch (e) {
-      $('depMsg').style.color = '#e74c3c'; $('depMsg').textContent = t('errGeneric');
-    } finally {
-      btn.disabled = false; btn.textContent = oldText;
-    }
+      } else { $('depMsg').textContent = 'Error'; }
+    } catch (e) { $('depMsg').textContent = 'Error'; }
+    finally { btn.disabled = false; btn.textContent = 'Deposit Now'; }
   });
 
   $('withdrawBtn').addEventListener('click', async () => {
     $('wMsg').textContent = '';
     const amount = Math.floor(+$('wAmount').value || 0);
-    if (amount < 100) {
-      $('wMsg').style.color = '#e74c3c';
-      $('wMsg').textContent = 'ዝቅተኛው የማውጣት መጠን 100 Birr ነው።';
-      return;
-    }
+    if (amount < 100) { $('wMsg').textContent = 'Min 100 Birr required'; return; }
     const account = $('wAccount').value.trim(), accountName = $('wName').value.trim();
-    if (account.length < 9 || !accountName) {
-      $('wMsg').style.color = '#e74c3c';
-      $('wMsg').textContent = 'እባክዎ ትክክለኛ ስልክ/ባንክ ቁጥር እና ሙሉ ስም ያስገቡ።';
-      return;
-    }
-    const btn = $('withdrawBtn'), oldText = btn.textContent;
-    btn.disabled = true; btn.textContent = '⏳ Sending...';
+    if (account.length < 9 || !accountName) { $('wMsg').textContent = 'Enter account & name'; return; }
+    const btn = $('withdrawBtn'); btn.disabled = true; btn.textContent = '...';
     try {
       const r = await fetch('/api/withdraw-request', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -277,23 +185,13 @@
       });
       const d = await r.json();
       if (r.ok && d.ok) {
-        $('wMsg').style.color = '#27ae60';
-        $('wMsg').textContent = '✅ የማውጣት ጥያቄዎ ተልኳል! በቅርቡ ወደ አካውንትዎ ይላክልዎታል።';
+        $('wMsg').textContent = '✅ Success! Requested.';
         load();
-      } else if (d.error === 'min-withdraw') {
-        $('wMsg').style.color = '#e74c3c'; $('wMsg').textContent = 'ዝቅተኛው የማውጣት መጠን 100 Birr ነው።';
       } else if (d.error === 'play-required') {
-        $('wMsg').style.color = '#e74c3c'; $('wMsg').textContent = '🔒 ቦነስ ለመውጣት ቢያንስ ' + d.remainingPlay + ' Birr ተጨማሪ ጌም መጫወት አለብዎት።';
-      } else if (d.error === 'insufficient-funds') {
-        $('wMsg').style.color = '#e74c3c'; $('wMsg').textContent = 'በቂ ሂሳብ የለዎትም።';
-      } else {
-        $('wMsg').style.color = '#e74c3c'; $('wMsg').textContent = t('errGeneric');
-      }
-    } catch (e) {
-      $('wMsg').style.color = '#e74c3c'; $('wMsg').textContent = t('errGeneric');
-    } finally {
-      btn.disabled = false; btn.textContent = oldText;
-    }
+        $('wMsg').textContent = '🔒 ቦነስ ለማውጣት ' + d.remainingPlay + ' Br ተጨማሪ ይጫወቱ';
+      } else { $('wMsg').textContent = 'Error or low balance'; }
+    } catch (e) { $('wMsg').textContent = 'Error'; }
+    finally { btn.disabled = false; btn.textContent = 'Withdraw'; }
   });
 </script>
 </body>
