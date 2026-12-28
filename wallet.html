@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>My Wallet — ሰባ ደረጃ ጌም ዞን</title>
+<title>My Wallet — ሰባ ደረጃ ጌም ዞன்</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -28,3 +28,185 @@
     border-radius: 12px;
     padding: 8px;
     display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .pay-chip { background: var(--input-bg); border: 1px solid var(--panel-border); border-radius: 8px; padding: 6px; margin-bottom: 6px; }
+  .pay-chip-num { font-size: 13px; font-weight: 900; color: var(--text); word-break: break-all; }
+  .mini-copy { background: var(--accent); color: #111; border: none; border-radius: 6px; padding: 3px 6px; font-weight: 900; font-size: 10px; cursor: pointer; margin-top: 2px; }
+  .mini-copy.copied { background: #27ae60; color: #fff; }
+</style>
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <!-- Top bar -->
+  <div class="topbar" style="margin-bottom:4px; min-height:28px;">
+    <a class="backlink" href="index.html" style="font-size:12px;" data-i18n="backHome">← Home</a>
+    <div class="spacer"></div>
+    <div class="controls">
+      <button id="logoutBtn" class="mini-btn" style="padding:2px 6px; font-size:10px;" type="button" data-i18n="logout">Logout</button>
+    </div>
+  </div>
+
+  <!-- Balance Box -->
+  <div class="compact-box center" style="padding:6px;">
+    <div id="userName" style="font-size:12px; font-weight:800;">👤 User</div>
+    <div style="font-size:24px; font-weight:900; color:var(--accent); line-height:1.1;"><span id="balanceVal">0</span> <span style="font-size:13px;">Birr</span></div>
+  </div>
+
+  <!-- 50/50 Split Grid for Deposit & Withdraw -->
+  <div class="wallet-split-grid">
+    
+    <!-- LEFT: DEPOSIT -->
+    <div class="split-pane">
+      <div>
+        <h4 style="margin:0 0 4px; font-size:12px; color:var(--accent);" data-i18n="depositWord">Deposit</h4>
+        <div class="pay-chip">
+          <span style="font-size:9px; opacity:0.8; font-weight:700;">📱 Telebirr</span>
+          <div class="pay-chip-num" id="tbNum">0956202120</div>
+          <button type="button" class="mini-copy" id="copyTbBtn">📋 Copy</button>
+        </div>
+        <div class="pay-chip" style="margin-bottom:4px;">
+          <span style="font-size:9px; opacity:0.8; font-weight:700;">🏦 CBE Bank</span>
+          <div class="pay-chip-num" id="cbeNum">1000187206158</div>
+          <button type="button" class="mini-copy" id="copyCbeBtn">📋 Copy</button>
+        </div>
+
+        <label style="font-size:10px; margin-bottom:1px; display:block;">📸 Receipt / SMS</label>
+        <input id="receiptFile" type="file" accept="image/*" style="font-size:9px; width:100%; margin-bottom:3px;">
+        <div style="display:flex; gap:4px; margin-bottom:3px;">
+          <input id="amount" type="number" min="5" step="1" value="50" style="width:45px; padding:3px; font-size:11px;" placeholder="Amt">
+          <input id="depRef" type="text" placeholder="FT Code..." style="text-transform:uppercase; flex:1; padding:3px; font-size:11px;">
+        </div>
+      </div>
+      <div>
+        <button class="btn" id="depositBtn" style="padding:5px; font-size:11px; width:100%;">Deposit Now</button>
+        <p class="msg" id="depMsg" style="font-size:9px; margin:2px 0 0; text-align:center;"></p>
+      </div>
+    </div>
+
+    <!-- RIGHT: WITHDRAW (Min 100 Birr) -->
+    <div class="split-pane">
+      <div>
+        <h4 style="margin:0 0 4px; font-size:12px; color:#f5b041;">💸 Withdraw (Min 100)</h4>
+        
+        <label style="font-size:10px; margin-bottom:1px; display:block;">Method</label>
+        <select id="wMethod" style="width:100%; padding:2px; font-size:10px; background:var(--input-bg); color:var(--text); border:1px solid var(--panel-border); border-radius:4px; margin-bottom:3px;">
+          <option value="telebirr">Telebirr</option>
+          <option value="cbe">CBE Bank</option>
+        </select>
+
+        <label style="font-size:10px; margin-bottom:1px; display:block;">Amount (Birr)</label>
+        <input id="wAmount" type="number" min="100" step="1" value="100" style="width:100%; padding:3px; font-size:11px; margin-bottom:3px;">
+
+        <label style="font-size:10px; margin-bottom:1px; display:block;">Account & Name</label>
+        <input id="wAccount" type="text" placeholder="Phone/Bank No" style="width:100%; padding:3px; font-size:10px; margin-bottom:2px;">
+        <input id="wName" type="text" placeholder="Full Name" style="width:100%; padding:3px; font-size:10px;">
+      </div>
+      <div>
+        <button class="btn" id="withdrawBtn" style="padding:5px; font-size:11px; width:100%; background:#d97706;">Withdraw</button>
+        <p class="msg" id="wMsg" style="font-size:9px; margin:2px 0 0; text-align:center;"></p>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- History compact preview -->
+  <div class="compact-box" style="margin-top:6px; padding:6px;">
+    <div style="display:flex; justify-content:space-between; font-size:10px; font-weight:800; opacity:0.8;">
+      <span>Recent Transactions</span>
+      <a href="wallet-admin.html" style="color:var(--accent);">Admin Panel →</a>
+    </div>
+    <ul class="plist" id="ledgerList" style="font-size:10px; max-height:45px; overflow-y:auto; margin:2px 0 0; padding-left:10px;"><li>—</li></ul>
+  </div>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  if (!bbToken()) location.href = 'account.html';
+  $('logoutBtn').addEventListener('click', bbLogout);
+
+  function bindCopyCard(btnId, numId) {
+    const btn = $(btnId), numEl = $(numId);
+    if (!btn || !numEl) return;
+    btn.addEventListener('click', async () => {
+      const val = numEl.textContent.trim();
+      const ok = await bbCopyText(val);
+      if (ok) {
+        btn.textContent = '✓';
+        btn.classList.add('copied');
+        setTimeout(() => { btn.textContent = '📋 Copy'; btn.classList.remove('copied'); }, 1500);
+      }
+    });
+  }
+  bindCopyCard('copyTbBtn', 'tbNum');
+  bindCopyCard('copyCbeBtn', 'cbeNum');
+
+  async function load() {
+    const me = await bbMe();
+    if (!me) { if (!bbToken()) location.href = 'account.html'; return; }
+    $('userName').textContent = '👤 ' + me.user.name;
+    $('balanceVal').textContent = me.user.balance || 0;
+    if (!$('wAccount').value && me.user.phone) $('wAccount').value = me.user.phone;
+    if (!$('wName').value && me.user.name) $('wName').value = me.user.name;
+    if (me.payment && me.payment.telebirr) $('tbNum').textContent = me.payment.telebirr;
+    if (me.payment && me.payment.cbe) $('cbeNum').textContent = me.payment.cbe;
+
+    $('ledgerList').innerHTML = (me.ledger || []).map(l =>
+      '<li>' + bbEsc(l.note || l.type) + ' · <b style="color:' + (l.amount >= 0 ? '#27ae60' : '#e74c3c') + ';">' + (l.amount > 0 ? '+' : '') + l.amount + ' Birr</b></li>'
+    ).join('') || '<li>—</li>';
+  }
+  load();
+
+  bbBindReceipt('receiptFile', { amountEl: 'amount', refEl: 'depRef', msgEl: 'ocrMsg', imgKey: '__depImg', ocrKey: '__depOcr' });
+
+  $('depositBtn').addEventListener('click', async () => {
+    $('depMsg').textContent = '';
+    const amount = Math.floor(+$('amount').value || 0);
+    if (amount < 5) { $('depMsg').textContent = 'Min 5 Birr'; return; }
+    const btn = $('depositBtn'); btn.disabled = true; btn.textContent = '...';
+    try {
+      const r = await fetch('/api/deposit-request', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: bbToken(), amount, ref: $('depRef').value.trim(), img: window.__depImg || '', ocr: window.__depOcr || '' })
+      });
+      const d = await r.json();
+      if (r.ok && d.ok) {
+        $('depMsg').textContent = d.deposit && d.deposit.status === 'credited' ? '✅ Credited!' : '⏳ Pending';
+        window.__depImg = ''; window.__depOcr = ''; $('receiptFile').value = ''; $('depRef').value = '';
+        load();
+      } else { $('depMsg').textContent = 'Error'; }
+    } catch (e) { $('depMsg').textContent = 'Error'; }
+    finally { btn.disabled = false; btn.textContent = 'Deposit Now'; }
+  });
+
+  $('withdrawBtn').addEventListener('click', async () => {
+    $('wMsg').textContent = '';
+    const amount = Math.floor(+$('wAmount').value || 0);
+    if (amount < 100) { $('wMsg').textContent = 'Min 100 Birr'; return; }
+    const account = $('wAccount').value.trim(), accountName = $('wName').value.trim();
+    if (account.length < 9 || !accountName) { $('wMsg').textContent = 'Enter account/name'; return; }
+    const btn = $('withdrawBtn'); btn.disabled = true; btn.textContent = '...';
+    try {
+      const r = await fetch('/api/withdraw-request', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: bbToken(), amount, method: $('wMethod').value, account, accountName })
+      });
+      const d = await r.json();
+      if (r.ok && d.ok) {
+        $('wMsg').textContent = '✅ Requested!';
+        load();
+      } else if (d.error === 'play-required') {
+        $('wMsg').textContent = '🔒 Play ' + d.remainingPlay + ' Br more';
+      } else { $('wMsg').textContent = 'Error/Low balance'; }
+    } catch (e) { $('wMsg').textContent = 'Error'; }
+    finally { btn.disabled = false; btn.textContent = 'Withdraw'; }
+  });
+</script>
+</body>
+</html>
