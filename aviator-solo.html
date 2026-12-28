@@ -12,15 +12,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { overflow-x: hidden; }
+  .wrap > * { min-width: 0; }
   body { margin:0; font-family:-apple-system,system-ui,'Segoe UI',Roboto,sans-serif; background:#07182e radial-gradient(120% 90% at 50% 0%, #12325c 0%, #0b1e3a 45%, #050f1f 100%); color:#fff; min-height:100dvh; }
-  .wrap { max-width:520px; margin:0 auto; padding:6px 8px 8px; height:100vh; height:100dvh; display:flex; flex-direction:column; box-sizing:border-box; }
+  .wrap { max-width:520px; margin:0 auto; padding:6px 8px 8px; width:100%; height:100vh; height:100dvh; display:flex; flex-direction:column; box-sizing:border-box; }
   .topbar { display:flex; align-items:center; gap:8px; padding:4px 2px 6px; }
   .topbar a.home { color:#fff; text-decoration:none; font-size:20px; background:rgba(255,255,255,.10); width:38px; height:38px; display:grid; place-items:center; border-radius:10px; }
-  .topbar .ttl { font-weight:900; font-size:19px; letter-spacing:.5px; flex:1; }
+  .topbar .ttl { font-weight:900; font-size:19px; letter-spacing:.5px; flex:1; min-width:0; }
   .topbar .ttl b { color:#e4053d; }
-  .balpill { color:#fff; text-decoration:none; background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.16); padding:8px 12px; border-radius:999px; font-size:13px; font-weight:800; }
+  .balpill { color:#fff; text-decoration:none; background:rgba(255,255,255,.10); border:1px solid rgba(255,255,255,.16); padding:7px 10px; border-radius:999px; font-size:12.5px; font-weight:800; white-space:nowrap; }
   .topbar-snd { width:38px; height:38px; border-radius:10px; border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.10); font-size:17px; cursor:pointer; }
-  .histrow { display:flex; gap:6px; overflow-x:auto; padding:2px 2px 6px; scrollbar-width:none; }
+  .histrow { display:flex; gap:6px; overflow-x:auto; padding:2px 2px 6px; scrollbar-width:none; min-width:0; }
   .histrow::-webkit-scrollbar { display:none; }
   .chip { flex:0 0 auto; font-size:12px; font-weight:800; padding:4px 10px; border-radius:999px; color:#fff; }
   .chip.low { background:#c62828; } .chip.mid { background:#1e7d4f; } .chip.high { background:#7b2d8e; }
@@ -38,10 +40,10 @@
   #feed .frow b { color:#7dd87d; }
   .betpanel { margin-top:8px; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); border-radius:16px; padding:10px; }
   .betrow { display:flex; gap:6px; align-items:stretch; }
-  .stepbtn { width:46px; border:none; border-radius:10px; background:#1b3a63; color:#fff; font-size:20px; font-weight:900; cursor:pointer; }
+  .stepbtn { width:42px; flex:0 0 auto; border:none; border-radius:10px; background:#1b3a63; color:#fff; font-size:20px; font-weight:900; cursor:pointer; }
   .stepbtn:active { transform:scale(.96); }
-  #betInput { flex:1; min-width:0; text-align:center; font-size:19px; font-weight:900; padding:10px 4px; border-radius:10px; border:1px solid rgba(255,255,255,.25); background:#0a1f3c; color:#fff; }
-  .qbtn { width:42px; border:none; border-radius:10px; background:#1b3a63; color:#ffd54a; font-size:14px; font-weight:900; cursor:pointer; }
+  #betInput { flex:1 1 0; min-width:0; width:auto; text-align:center; font-size:19px; font-weight:900; padding:10px 4px; border-radius:10px; border:1px solid rgba(255,255,255,.25); background:#0a1f3c; color:#fff; }
+  .qbtn { width:38px; flex:0 0 auto; border:none; border-radius:10px; background:#1b3a63; color:#ffd54a; font-size:14px; font-weight:900; cursor:pointer; }
   .qbtn:active { transform:scale(.96); }
   .autorerow { display:flex; align-items:center; gap:8px; margin-top:10px; font-size:13px; color:#cfe0f7; }
   .autorerow input { width:76px; padding:6px 8px; border-radius:8px; border:1px solid rgba(255,255,255,.25); background:#0a1f3c; color:#fff; font-weight:800; text-align:center; }
