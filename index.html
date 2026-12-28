@@ -11,25 +11,28 @@
 <meta name="theme-color" content="#141e30">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
-  body, html { margin: 0; padding: 0; overflow-x: hidden; height: 100vh; }
-  .app { max-width: 480px; margin: 0 auto; padding: 4px 8px; height: 100vh; display: flex; flex-direction: column; justify-content: space-between; }
+  body, html { margin: 0; padding: 0; overflow-x: hidden; height: 100vh; height: 100dvh; }
+  body.home { padding: 0; }
+  .app { width: 100%; max-width: none; margin: 0 auto; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 10px; }
   
-  .compact-hero { text-align: center; margin-bottom: 2px; }
-  .compact-hero .logo { font-size: 20px; font-weight: 900; color: var(--accent); }
-  .compact-hero .tagline { font-size: 10px; opacity: 0.8; margin: 0; }
+  .compact-hero { text-align: center; margin: 4px 0; }
+  .compact-hero .logo { font-size: clamp(30px, 9vw, 48px); font-weight: 900; color: var(--accent); line-height: 1.05; }
+  .compact-hero .tagline { font-size: clamp(14px, 4vw, 20px); opacity: 0.85; margin: 4px 0 0; }
   
   /* Single Page 3x3 Grid for 9 Games */
   .games-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 4px;
-    margin: 2px 0;
+    grid-template-rows: repeat(3, 1fr);
+    gap: 10px;
+    margin: 0;
+    flex: 1;
   }
   .game-card {
     background: var(--panel-bg);
     border: 1px solid var(--panel-border);
-    border-radius: 10px;
-    padding: 6px 2px;
+    border-radius: 16px;
+    padding: 12px 6px;
     text-align: center;
     text-decoration: none;
     color: var(--text);
@@ -40,9 +43,9 @@
     transition: transform 0.1s;
   }
   .game-card:active { transform: scale(0.95); background: rgba(255,255,255,0.08); }
-  .game-icon { font-size: 20px; margin-bottom: 1px; }
-  .game-name { font-size: 11px; font-weight: 900; line-height: 1.1; }
-  .game-sub { font-size: 9px; color: var(--accent); font-weight: 700; margin-top: 1px; }
+  .game-icon { font-size: clamp(32px, 10vw, 52px); margin-bottom: 4px; line-height: 1.1; }
+  .game-name { font-size: clamp(16px, 5vw, 24px); font-weight: 900; line-height: 1.15; }
+  .game-sub { font-size: clamp(13px, 3.8vw, 18px); color: var(--accent); font-weight: 700; margin-top: 3px; }
 </style>
 </head>
 <body class="home" data-theme="midnight">
@@ -50,10 +53,10 @@
   <!-- Top Bar & Account Bar -->
   <div>
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
-      <div id="accountBar" style="display:flex; align-items:center; gap:4px; font-size:11px;">
+      <div id="accountBar" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:15px;">
         <span class="hint">👤 Loading...</span>
       </div>
-      <select id="themeSel" class="mini-select" style="font-size:10px; padding:2px;">
+      <select id="themeSel" class="mini-select" style="font-size:14px; padding:7px 9px;">
         <option value="midnight">Midnight</option>
         <option value="gold">Gold</option>
         <option value="ethiopia">Ethiopia</option>
@@ -67,8 +70,8 @@
   </div>
 
   <!-- GAMES GRID (3x3 Single Page Fit) -->
-  <div class="panel-box" style="padding:6px; margin:0;">
-    <div style="font-size:11px; font-weight:900; color:var(--accent); margin-bottom:3px; text-align:center;">🎮 ጌሞች (Min 2 Birr)</div>
+  <div class="panel-box" style="padding:14px; margin:0; flex:1; display:flex; flex-direction:column;">
+    <div style="font-size:clamp(18px,5.2vw,26px); font-weight:900; color:var(--accent); margin-bottom:10px; text-align:center;">🎮 ጌሞች (Min 2 Birr)</div>
     
     <div class="games-grid">
       <!-- 1. Bingo -->
@@ -138,8 +141,8 @@
 
   <!-- Bottom Bar -->
   <div style="display:flex; gap:6px; margin-bottom:4px;">
-    <button class="menu-btn" id="howtoBtn" style="padding:6px; font-size:11px; flex:1;">📖 ሩልስ (Rules)</button>
-    <a href="wallet.html" class="menu-btn" style="padding:6px; font-size:11px; flex:1; text-align:center; text-decoration:none; display:flex; align-items:center; justify-content:center;">💰 My Wallet</a>
+    <button class="menu-btn" id="howtoBtn" style="padding:14px 10px; font-size:17px; flex:1;">📖 ሩልስ (Rules)</button>
+    <a href="wallet.html" class="menu-btn" style="padding:14px 10px; font-size:17px; flex:1; text-align:center; text-decoration:none; display:flex; align-items:center; justify-content:center;">💰 My Wallet</a>
   </div>
 </div>
 
@@ -147,7 +150,7 @@
   <h2>📖 የጌም ዞን ደንብ</h2>
   <div class="howto-body" style="font-size:13px;">
     <p>💰 <b>ውርርድ (Min Stake):</b> ሁሉም ጨዋታዎች ከ <b>2 ብር</b> ጀምሮ ይጫወታሉ።</p>
-    <p>🎁 <b>ቦነስ:</b> የመጀመሪያ ዲፖዚት 50% ቦነስ አለው (ዲፖዚት + ቦነስ × 2 ሲጫወቱ ማውጣት ይከፈታል)።</p>
+    <p>🎁 <b>ቦነስ:</b> የመጀመሪያ ዲፖዚት 100% ቦነስ አለው (ዲፖዚት + ቦነስ × 2 ሲጫወቱ ማውጣት ይከፈታል)።</p>
     <p>💸 <b>ማውጣት (Withdraw):</b> ዝቅተኛው የማውጣት መጠን 100 Birr ነው።</p>
   </div>
   <button class="btn" id="howtoClose" style="max-width:200px; padding:8px;">✕  ዝጋ</button>
