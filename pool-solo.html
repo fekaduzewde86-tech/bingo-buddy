@@ -54,8 +54,8 @@
     <p class="hint center" id="poolMsg" style="margin-top:6px;min-height:2.4em;font-weight:800;" data-i18n="poolRules"></p>
     <div class="pool-power">
       <span data-i18n="powerWord">Power</span>
-      <input type="range" id="powerRange" min="10" max="100" value="65">
-      <span id="powerVal">65</span>
+      <input type="range" id="powerRange" min="10" max="100" value="75">
+      <span id="powerVal">75</span>
     </div>
     <div class="pool-power"><span data-i18n="fineAimWord">Fine aim</span><button class="btn ghost" id="aimLeftBtn" style="flex:1;padding:10px 0;">◀</button><button class="btn ghost" id="aimRightBtn" style="flex:1;padding:10px 0;">▶</button></div>
     <button class="btn" id="shootBtn" data-i18n="shootBtn">🎱 Shoot</button>
@@ -86,7 +86,6 @@
 <script>
   initI18n(); initTheme();
   const $ = id => document.getElementById(id);
-  const q = new URLSearchParams(location.search);
   let balls = null, groups = {}, turn = 'me', aimAngle = 0, aimPullPx = 0, stickStrikeAt = 0, stickGap0 = 0, animating = false, over = false;
   let pocketedBy = { me: 0, cpu: 0 };
   let isDragging = false, dragMode = null;
@@ -95,30 +94,32 @@
   const CV = $('poolCanvas'), CX = CV.getContext('2d');
   const M = 28, SX = x => M + (x / 100) * (800 - 2 * M), SY = y => M + (y / 50) * (400 - 2 * M);
   const RB = (Pool.R / 100) * (800 - 2 * M);
+
   function ballColor(id) { return Pool.COLORS[id] || Pool.COLORS[id - 8] || '#fff'; }
+
   function drawBall(id, x, y) {
     const px = SX(x), py = SY(y), r = RB;
     CX.save();
     CX.beginPath(); CX.arc(px, py, r, 0, 7); CX.clip();
     if (id === 0) {
-      CX.fillStyle = '#f8fafc'; CX.fillRect(px - r, py - r, 2 * r, 2 * r);
-      CX.fillStyle = '#dc2626'; CX.beginPath(); CX.arc(px, py - r * 0.45, r * 0.16, 0, 7); CX.fill();
+      CX.fillStyle = '#ffffff'; CX.fillRect(px - r, py - r, 2 * r, 2 * r);
+      CX.fillStyle = '#dc2626'; CX.beginPath(); CX.arc(px, py - r * 0.45, r * 0.18, 0, 7); CX.fill();
     } else if (id > 8) {
-      CX.fillStyle = '#f8fafc'; CX.fillRect(px - r, py - r, 2 * r, 2 * r);
+      CX.fillStyle = '#ffffff'; CX.fillRect(px - r, py - r, 2 * r, 2 * r);
       CX.fillStyle = ballColor(id); CX.fillRect(px - r, py - r * 0.52, 2 * r, r * 1.04);
     } else {
       CX.fillStyle = ballColor(id); CX.fillRect(px - r, py - r, 2 * r, 2 * r);
     }
     CX.restore();
     CX.beginPath(); CX.arc(px, py, r, 0, 7);
-    CX.strokeStyle = 'rgba(0,0,0,.35)'; CX.lineWidth = 1.5; CX.stroke();
+    CX.strokeStyle = 'rgba(0,0,0,.4)'; CX.lineWidth = 1.5; CX.stroke();
     if (id !== 0) {
-      CX.beginPath(); CX.arc(px, py, r * 0.52, 0, 7); CX.fillStyle = '#f8fafc'; CX.fill();
-      CX.fillStyle = '#111827'; CX.font = '900 ' + Math.round(r * 0.62) + 'px sans-serif';
+      CX.beginPath(); CX.arc(px, py, r * 0.54, 0, 7); CX.fillStyle = '#ffffff'; CX.fill();
+      CX.fillStyle = '#111827'; CX.font = '900 ' + Math.round(r * 0.65) + 'px sans-serif';
       CX.textAlign = 'center'; CX.textBaseline = 'middle'; CX.fillText(String(id), px, py + 1);
     }
     CX.beginPath(); CX.arc(px - r * 0.35, py - r * 0.4, r * 0.28, 0, 7);
-    CX.fillStyle = 'rgba(255,255,255,.35)'; CX.fill();
+    CX.fillStyle = 'rgba(255,255,255,.4)'; CX.fill();
   }
 
   function aimInfo(cue, angle, bl) {
@@ -142,83 +143,76 @@
     return { hx: cue.x + dx * tWall, hy: cue.y + dy * tWall, hit: null };
   }
 
+  /* Clear, perfectly-proportioned cue stick */
   function drawCueStick(cue) {
-    const dx = Math.cos(aimAngle), dy = Math.sin(aimAngle);
+    const ax = Math.cos(aimAngle), ay = Math.sin(aimAngle);
     const cx = SX(cue.x), cy = SY(cue.y);
-    let ax = SX(cue.x + dx) - cx, ay = SY(cue.y + dy) - cy;
-    const al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
 
-    const pVal = (+$('powerRange').value) || 65;
-    const powerPull = (pVal / 100) * (RB * 2.8);
-    let gap = RB * 0.8 + powerPull + (aimPullPx || 0);
+    const pVal = (+$('powerRange').value) || 75;
+    const powerPull = (pVal / 100) * 35;
+    let gap = 6 + powerPull + (aimPullPx || 0);
 
     if (stickStrikeAt) {
-      const sp = Math.min(1, (performance.now() - stickStrikeAt) / 110);
-      gap = stickGap0 * (1 - sp * 1.25);
+      const sp = Math.min(1, (performance.now() - stickStrikeAt) / 100);
+      gap = stickGap0 * (1 - sp * 1.2);
     }
 
     const tx = cx - ax * (RB + gap), ty = cy - ay * (RB + gap);
-    const bx = tx - ax * 270, by = ty - ay * 270;
+    const STICK_LEN = 175; // Fits inside screen cleanly
+    const bx = tx - ax * STICK_LEN, by = ty - ay * STICK_LEN;
     const px = -ay, py = ax;
 
     CX.save();
     // Shadow
     CX.beginPath();
     CX.moveTo(tx + px * 3 + 3, ty + py * 3 + 3);
-    CX.lineTo(bx + px * 7.5 + 3, by + py * 7.5 + 3);
-    CX.lineTo(bx - px * 7.5 + 3, by - py * 7.5 + 3);
+    CX.lineTo(bx + px * 7 + 3, by + py * 7 + 3);
+    CX.lineTo(bx - px * 7 + 3, by - py * 7 + 3);
     CX.lineTo(tx - px * 3 + 3, ty - py * 3 + 3);
     CX.closePath();
     CX.fillStyle = 'rgba(0,0,0,0.35)'; CX.fill();
 
-    // Cue stick body
+    // Cue body (tapered maple shaft)
     CX.beginPath();
-    CX.moveTo(tx + px * 3, ty + py * 3);
+    CX.moveTo(tx + px * 3.5, ty + py * 3.5);
     CX.lineTo(bx + px * 7.5, by + py * 7.5);
     CX.lineTo(bx - px * 7.5, by - py * 7.5);
-    CX.lineTo(tx - px * 3, ty - py * 3);
+    CX.lineTo(tx - px * 3.5, ty - py * 3.5);
     CX.closePath();
-    CX.fillStyle = '#b45309'; CX.fill();
-    CX.strokeStyle = '#78350f'; CX.lineWidth = 1.5; CX.stroke();
+    CX.fillStyle = '#d97706'; CX.fill();
+    CX.strokeStyle = '#92400e'; CX.lineWidth = 1.5; CX.stroke();
 
-    // Cue stick tip ferrule
-    const fx = tx - ax * 14, fy = ty - ay * 14;
+    // Dark grip / butt
+    const hx = bx + ax * 65, hy = by + ay * 65;
     CX.beginPath();
-    CX.moveTo(tx + px * 3, ty + py * 3);
-    CX.lineTo(fx + px * 3.4, fy + py * 3.4);
-    CX.lineTo(fx - px * 3.4, fy - py * 3.4);
-    CX.lineTo(tx - px * 3, ty - py * 3);
+    CX.moveTo(hx + px * 6, hy + py * 6);
+    CX.lineTo(bx + px * 7.5, by + py * 7.5);
+    CX.lineTo(bx - px * 7.5, by - py * 7.5);
+    CX.lineTo(hx - px * 6, hy - py * 6);
     CX.closePath();
-    CX.fillStyle = '#f8fafc'; CX.fill();
+    CX.fillStyle = '#1e293b'; CX.fill();
 
-    // Blue chalk tip
-    const tipBx = tx - ax * 3.5, tipBy = ty - ay * 3.5;
+    // White ferrule (front tip base)
+    const fx = tx - ax * 12, fy = ty - ay * 12;
     CX.beginPath();
-    CX.moveTo(tx + px * 2.8, ty + py * 2.8);
-    CX.lineTo(tipBx + px * 2.8, tipBy + py * 2.8);
-    CX.lineTo(tipBx - px * 2.8, tipBy - py * 2.8);
-    CX.lineTo(tx - px * 2.8, ty - py * 2.8);
+    CX.moveTo(tx + px * 3.5, ty + py * 3.5);
+    CX.lineTo(fx + px * 3.8, fy + py * 3.8);
+    CX.lineTo(fx - px * 3.8, fy - py * 3.8);
+    CX.lineTo(tx - px * 3.5, ty - py * 3.5);
+    CX.closePath();
+    CX.fillStyle = '#ffffff'; CX.fill();
+
+    // Bright Blue chalk tip
+    const tipBx = tx - ax * 5, tipBy = ty - ay * 5;
+    CX.beginPath();
+    CX.moveTo(tx + px * 3.5, ty + py * 3.5);
+    CX.lineTo(tipBx + px * 3.5, tipBy + py * 3.5);
+    CX.lineTo(tipBx - px * 3.5, tipBy - py * 3.5);
+    CX.lineTo(tx - px * 3.5, ty - py * 3.5);
     CX.closePath();
     CX.fillStyle = '#0284c7'; CX.fill();
 
     CX.restore();
-  }
-
-  function strikeStick(ballsArr, done) {
-    const pVal = (+$('powerRange').value) || 65;
-    stickGap0 = RB * 0.8 + (pVal / 100) * (RB * 2.8) + (aimPullPx || 0);
-    stickStrikeAt = performance.now();
-    const step = (now) => {
-      draw(ballsArr, true);
-      if (now - stickStrikeAt < 120) {
-        requestAnimationFrame(step);
-      } else {
-        stickStrikeAt = 0;
-        aimPullPx = 0;
-        if (done) done();
-      }
-    };
-    requestAnimationFrame(step);
   }
 
   function draw(bl, showAim) {
@@ -247,19 +241,49 @@
     }
   }
 
+  /* Reliable 60fps frame animation */
   function animateFrames(frames, done) {
     if (!frames || !frames.length) { done && done(); return; }
     animating = true;
     const ids = balls.map(b => b.id);
-    let start = performance.now(), animPauseStart = 0;
-    function step(now) {
-      if (gamePaused) { if (!animPauseStart) animPauseStart = now; requestAnimationFrame(step); return; }
-      if (animPauseStart) { start += now - animPauseStart; animPauseStart = 0; }
-      const idx = Math.floor((now - start) / 33);
-      if (idx >= frames.length) { animating = false; done && done(); return; }
-      draw(frames[idx].map((pos, i) => ({ id: ids[i], x: pos[0], y: pos[1], pocketed: false })), false);
+    let frameIdx = 0;
+    let lastTs = performance.now();
+
+    function step(ts) {
+      if (gamePaused) { lastTs = ts; requestAnimationFrame(step); return; }
+      const delta = ts - lastTs;
+      if (delta >= 28) {
+        lastTs = ts;
+        frameIdx++;
+        if (frameIdx >= frames.length) {
+          animating = false;
+          done && done();
+          return;
+        }
+        draw(frames[frameIdx].map((pos, i) => ({ id: ids[i], x: pos[0], y: pos[1], pocketed: false })), false);
+      }
       requestAnimationFrame(step);
     }
+    requestAnimationFrame(step);
+  }
+
+  function strikeStick(ballsArr, done) {
+    const pVal = (+$('powerRange').value) || 75;
+    stickGap0 = 6 + (pVal / 100) * 35 + (aimPullPx || 0);
+    const startTs = performance.now();
+
+    function step(now) {
+      const elapsed = now - startTs;
+      draw(ballsArr, true);
+      if (elapsed < 110) {
+        requestAnimationFrame(step);
+      } else {
+        stickStrikeAt = 0;
+        aimPullPx = 0;
+        if (done) done();
+      }
+    }
+    stickStrikeAt = startTs;
     requestAnimationFrame(step);
   }
 
@@ -316,12 +340,13 @@
 
   function playerShoot() {
     if (over || turn !== 'me' || animating || stickStrikeAt) return;
-    const pw = (+$('powerRange').value) / 100;
+    const rawVal = +$('powerRange').value || 75;
+    const pw = Math.max(0.1, Math.min(1.0, rawVal / 100));
     strikeStick(balls, () => doShot('me', aimAngle, pw));
   }
   $('shootBtn').addEventListener('click', playerShoot);
 
-  /* Touch & Aim controls (smooth for phones) */
+  /* Touch Aim Controls */
   function pointerTable(e) {
     const rect = CV.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width * 800;
@@ -347,13 +372,13 @@
     const cueScreenX = SX(cue.x), cueScreenY = SY(cue.y);
     const dx = Math.cos(aimAngle), dy = Math.sin(aimAngle);
 
-    // Check if user tapped directly on or behind the cue stick
     const vtx = p.screenX - cueScreenX;
     const vty = p.screenY - cueScreenY;
     const projBack = -(vtx * dx + vty * dy);
     const projPerp = Math.abs(-vtx * dy + vty * dx);
 
-    if (projBack > 15 && projBack < 250 && projPerp < 40) {
+    // If touching the stick behind cue ball -> pull mode
+    if (projBack > 10 && projBack < 200 && projPerp < 35) {
       dragMode = 'pull';
     } else {
       dragMode = 'aim';
@@ -379,8 +404,8 @@
       const vtx = p.screenX - cueScreenX;
       const vty = p.screenY - cueScreenY;
       const pull = -(vtx * dx + vty * dy) - RB;
-      aimPullPx = Math.max(0, Math.min(85, pull));
-      const computedPower = Math.round(Math.max(10, Math.min(100, (aimPullPx / 75) * 90 + 10)));
+      aimPullPx = Math.max(0, Math.min(80, pull));
+      const computedPower = Math.round(Math.max(10, Math.min(100, (aimPullPx / 70) * 90 + 10)));
       $('powerRange').value = computedPower;
       $('powerVal').textContent = computedPower;
       draw(balls, true);
