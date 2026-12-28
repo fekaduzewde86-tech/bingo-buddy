@@ -182,7 +182,7 @@ function creditDeposit(dep, via, ref) {
     u.balance = (u.balance || 0) + dep.amount;
     addLedger(u, 'deposit', dep.amount, 'Deposit ' + dep.id + ((via === 'sms-auto' || via === 'ocr-auto') ? ' (auto)' : ''));
     if (isFirstDeposit && dep.amount > 0) {
-      const bonus = Math.floor(dep.amount * 0.5); // 50% first-deposit bonus
+      const bonus = Math.floor(dep.amount * 0.5); // 50% first-deposit bonus (no cap)
       dep.bonus = bonus; dep.firstDeposit = true;
       u.balance += bonus;
       addLedger(u, 'deposit-bonus', bonus, 'First-deposit bonus 50%');
@@ -198,7 +198,7 @@ function withdrawStatus(u) {
   let req = u ? (u.wageringRequired || 0) : 0;
   if (!req && u) {
     const totalBonus = ledger.filter(l => l.type === 'deposit-bonus').reduce((s, l) => s + (l.amount || 0), 0);
-    if (totalBonus > 0) req = totalBonus * 6;
+    if (totalBonus > 0) req = totalBonus * 6; // 50% bonus: wagering = (amount+bonus)*2 = bonus*6
   }
   const remainingPlay = Math.max(0, req - played);
   return { played, required: req, remainingPlay };
@@ -705,7 +705,7 @@ async function apiGet(u, res) {
     return send(res, 200, { deposits: list, withdrawals: wList });
   }
   if (u.pathname === '/api/healthz') {
-    return send(res, 200, { ok: true, version: 'v64', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
+    return send(res, 200, { ok: true, version: 'v66', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
   }
   if (u.pathname === '/api/lobby') {
     const list = [...rooms.values()]
