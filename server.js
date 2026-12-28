@@ -6,7 +6,6 @@ const path = require('path');
 const crypto = require('crypto');
 
 const PORT = process.env.PORT || 8080;
-// Supports two layouts: normal (public/ folder) and flat (phone-upload deploy, files at root)
 const PUBLIC = fs.existsSync(path.join(__dirname, 'public')) ? path.join(__dirname, 'public') : __dirname;
 const SERVE_DENY = ['server.js', 'test-flow.js', 'package.json', 'render.yaml', 'Procfile', 'README.md', 'bingo-buddy.zip', 'cloudflared', 'wallet-data.json'];
 const MIME = {
@@ -24,20 +23,14 @@ let Billiards = null;
 try { Billiards = require('./billiards-game.js'); } catch (e) { try { Billiards = require('./public/billiards-game.js'); } catch (e2) { Billiards = null; } }
 
 const rooms = new Map();
-
-// Merchant collection details (shown to players in paid rooms)
 const PAYMENT = { telebirr: '0956202120', cbe: '1000187206158' };
 
-/* ---------- accounts + shared wallet (all 3 games) ---------- */
-const ADMIN_KEY = process.env.WALLET_ADMIN_KEY || 'bingo-admin-2026'; // set WALLET_ADMIN_KEY env in Render for real money
+/* ---------- accounts + shared wallet (all games) ---------- */
+const ADMIN_KEY = process.env.WALLET_ADMIN_KEY || 'bingo-admin-2026';
 const DATA_FILE = process.env.WALLET_DATA_FILE || path.join(__dirname, 'wallet-data.json');
-// v54 external wallet storage (survives Render redeploys even without a paid disk):
-// set WALLET_STORE_URL to a REST JSON endpoint that accepts GET/PUT of the wallet JSON
-// (e.g. JSONBin: https://api.jsonbin.io/v3/b/YOUR_BIN_ID) and WALLET_STORE_KEY to its access key.
 const STORE_URL_RAW = process.env.WALLET_STORE_URL || '';
 const STORE_URL = (STORE_URL_RAW && typeof fetch === 'function') ? STORE_URL_RAW : '';
 const STORE_KEY = process.env.WALLET_STORE_KEY || '';
-// v55 GitHub Gist wallet storage: set WALLET_GIST_ID + WALLET_GIST_TOKEN (classic PAT, gist scope only)
 const GIST_ID = process.env.WALLET_GIST_ID || '';
 const GIST_TOKEN = process.env.WALLET_GIST_TOKEN || '';
 const GIST_API = process.env.WALLET_GIST_API || 'https://api.github.com';
@@ -49,13 +42,14 @@ function gistHeaders(withBody) {
   return h;
 }
 if (STORE_URL_RAW && !STORE_URL) console.log('WALLET_STORE_URL set but fetch unavailable - using local file');
-let usersByPhone = new Map(); let deposits = [];
+let usersByPhone = new Map(); let deposits = []; let withdrawals = [];
 const usedRefs = new Set();
-function walletSnapshot() { return { users: [...usersByPhone.values()], deposits }; }
+function walletSnapshot() { return { users: [...usersByPhone.values()], deposits, withdrawals }; }
 function applyWalletData(d) {
   if (!d || typeof d !== 'object') return;
   usersByPhone = new Map((d.users || []).map(u => [u.phone, u]));
   deposits = d.deposits || [];
+  withdrawals = d.withdrawals || [];
   usedRefs.clear();
   deposits.filter(x => x.ref).forEach(x => usedRefs.add(x.ref));
 }
@@ -137,19 +131,43 @@ loadData();
 function normalizeRef(r) { return String(r || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32); }
 function parsePaymentText(text) {
   const t = String(text || '');
-  let amount = null;
-  let m = t.match(/(?:ETB|birr|br\.?)\s*([0-9][0-9,]*\.?[0-9]*)/i) || t.match(/([0-9][0-9,]*\.?[0-9]*)\s*(?:ETB|birr|br\.?)/i);
-  if (m) amount = Math.floor(parseFloat(m[1].replace(/,/g, '')));
+  const lines = t.split(/\r?\n/);
+  const cleanLines = lines.filter(ln => !/(?:balance|avail(?:able)?|fee|charge|vat|tax|commission|ቀሪ|ክፍያ)/i.test(ln)).join('\n');
+  function findAmount(str) {
+    const m = str.match(/(?:ETB|birr|br\.?)[ \t]*[:\-]?[ \t]*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i)
+           || str.match(/[\-\+]?[ \t]*([0-9][0-9,]*(?:\.[0-9]{1,2})?)[ \t]*\(?(?:ETB|birr|br\.?)\)?/i);
+    if (m) {
+      const v = Math.floor(parseFloat(m[1].replace(/,/g, '')));
+      if (v >= 5 && v <= 500000) return v;
+    }
+    return null;
+  }
+  let amount = findAmount(cleanLines) || findAmount(t);
   if (!amount) {
-    const nums = t.match(/[0-9][0-9,]*\.?[0-9]*/g) || [];
-    for (const n of nums) { const digits = n.replace(/[^0-9]/g, ''); const v = parseFloat(n.replace(/,/g, '')); if (v >= 5 && digits.length <= 8) { amount = Math.floor(v); break; } }
+    const nums = (cleanLines || t).match(/[0-9][0-9,]*(?:\.[0-9]{1,2})?/g) || [];
+    for (const n of nums) {
+      const digits = n.replace(/[^0-9]/g, '');
+      const v = parseFloat(n.replace(/,/g, ''));
+      if (v >= 5 && v <= 500000 && digits.length <= 6) { amount = Math.floor(v); break; }
+    }
   }
   let ref = null;
-  const rm = t.match(/ref(?:erence)?(?:\s*(?:no\.?|number|code))?\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9\-]{5,})/i);
-  if (rm) ref = normalizeRef(rm[1]);
+  const rm = t.match(/(?:ref(?:erence)?|trans(?:action)?[ \t]*(?:no\.?|number|id|code)|txn[ \t]*(?:id|no\.?)|receipt[ \t]*(?:no\.?|number)|invoice[ \t]*(?:no\.?|number))[ \t]*(?:is|:|#)?[ \t]*([A-Za-z0-9][A-Za-z0-9\-]{5,24})/i);
+  if (rm) {
+    const cand = normalizeRef(rm[1]);
+    if (cand.length >= 6 && !/^(?:09\d{8}|251\d{9}|1000\d{9})$/.test(cand) && /\d/.test(cand)) ref = cand;
+  }
   if (!ref) {
-    const toks = t.toUpperCase().match(/[A-Z0-9\-]{8,}/g) || [];
-    for (const tok of toks) { const clean = normalizeRef(tok); if (/^\d{9,12}$/.test(clean)) continue; if (clean.length >= 8) { ref = clean; break; } }
+    const toks = t.toUpperCase().match(/\b[A-Z0-9][A-Z0-9\-]{6,24}\b/g) || [];
+    for (const tok of toks) {
+      const clean = normalizeRef(tok);
+      if (clean.length < 7) continue;
+      if (/^\d+$/.test(clean)) continue;
+      if (!/[A-Z]/.test(clean) || !/\d/.test(clean)) continue;
+      if (/^(?:ETB|BIRR|BR|202\d)/.test(clean) && clean.length < 9) continue;
+      ref = clean;
+      break;
+    }
   }
   return { amount, ref };
 }
@@ -164,13 +182,26 @@ function creditDeposit(dep, via, ref) {
     u.balance = (u.balance || 0) + dep.amount;
     addLedger(u, 'deposit', dep.amount, 'Deposit ' + dep.id + ((via === 'sms-auto' || via === 'ocr-auto') ? ' (auto)' : ''));
     if (isFirstDeposit && dep.amount > 0) {
-      dep.bonus = dep.amount; dep.firstDeposit = true;
-      u.balance += dep.amount;
-      addLedger(u, 'deposit-bonus', dep.amount, 'First-deposit bonus 100% (no cap)');
+      const bonus = Math.floor(dep.amount * 0.5); // 50% first-deposit bonus
+      dep.bonus = bonus; dep.firstDeposit = true;
+      u.balance += bonus;
+      addLedger(u, 'deposit-bonus', bonus, 'First-deposit bonus 50%');
+      u.wageringRequired = (u.wageringRequired || 0) + (dep.amount + bonus) * 2;
     }
   }
   saveData();
   return true;
+}
+function withdrawStatus(u) {
+  const ledger = (u && u.ledger) || [];
+  const played = ledger.filter(l => l.type === 'entry').reduce((s, l) => s + Math.abs(l.amount || 0), 0);
+  let req = u ? (u.wageringRequired || 0) : 0;
+  if (!req && u) {
+    const totalBonus = ledger.filter(l => l.type === 'deposit-bonus').reduce((s, l) => s + (l.amount || 0), 0);
+    if (totalBonus > 0) req = totalBonus * 6; // (deposit + 50% bonus) * 2 = bonus * 6
+  }
+  const remainingPlay = Math.max(0, req - played);
+  return { played, required: req, remainingPlay };
 }
 function refTaken(room, ref, exceptPlayer) {
   if (!ref) return false;
@@ -203,7 +234,6 @@ function creditPrize(room) {
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function key() { return crypto.randomBytes(9).toString('hex'); }
 
-// One bingo card: 25 numbers. Index 12 is the FREE space.
 function buildCard() {
   const c = new Array(25).fill(0);
   for (let col = 0; col < 5; col++) {
@@ -236,13 +266,13 @@ function createRoom({ pattern = 'line', entryFee = 20, prizeShare = 0, tipEnable
     waitSec: Math.max(0, +waitSec || 0),
     startsAt: Date.now() + Math.max(0, +waitSec || 0) * 1000,
     entryFee: Math.max(0, +entryFee || 0),
-    prizeShare: Math.min(100, Math.max(10, +prizeShare || ((game === 'block' || game === 'snake') ? 50 : 80))), // bingo + PvP duels: winner 80% (host 20%) | block/snake/solo-CPU: 50%
+    prizeShare: Math.min(100, Math.max(10, +prizeShare || ((game === 'block' || game === 'snake') ? 50 : 80))),
     tipEnabled: tipEnabled !== false,
     tipAmount: Math.max(0, +tipAmount || 0),
     players: [], deck: shuffle(Array.from({ length: 75 }, (_, i) => i + 1)),
     called: [], status: 'lobby', winner: null, paidOut: false, createdAt: Date.now()
   };
-  if ((room.game === 'checkers' || room.game === 'pool' || room.game === 'billiards') && room.duelMode === 'solo') room.prizeShare = 50; // solo vs CPU: host keeps 50%
+  if ((room.game === 'checkers' || room.game === 'pool' || room.game === 'billiards') && room.duelMode === 'solo') room.prizeShare = 50;
   rooms.set(code, room);
   return room;
 }
@@ -273,7 +303,7 @@ function publicRoom(room, playerId) {
     startsAt: room.startsAt, waitSec: room.waitSec,
     payment: PAYMENT
   };
-  base.prizePool = prizePoolOf(room); // verified money only
+  base.prizePool = prizePoolOf(room);
   if (playerId) {
     const p = room.players.find(x => x.id === playerId);
     if (p) base.you = {
@@ -325,8 +355,7 @@ function claim(room, player, cardIndex, cells) {
   return { ok: true, winner: room.winner };
 }
 
-/* ---------- room start (bingo cards or block scores) ---------- */
-/* ---------- Keno (40 / 80) — server draws + proportional prizes ---------- */
+/* ---------- Keno (40 / 80) ---------- */
 const KENO_TYPES = {
   keno40: { board: 40, pick: 5, draw: 10, weights: { 5: 100, 4: 12, 3: 2, 2: 0.3 } },
   keno80: { board: 80, pick: 10, draw: 20, weights: { 10: 500, 9: 100, 8: 25, 7: 6, 6: 2, 5: 0.5, 4: 0.1 } }
@@ -362,7 +391,7 @@ function startKeno(room) {
   saveData();
 }
 
-/* ---------- Aviator — server flight, cash-out payouts from the prize budget ---------- */
+/* ---------- Aviator ---------- */
 const AVI_GROWTH = 1.08;
 function aviCrashPoint() {
   const c = Math.max(1, 0.97 / (1 - Math.random()));
@@ -426,11 +455,11 @@ function startRoom(room) {
   room.called = [];
   room.players.forEach(pl => {
     pl.cards = [buildCard(), buildCard()];
-    if (pl.paid) pl.cards.push(buildCard());   // paid bingo players get a bonus card
+    if (pl.paid) pl.cards.push(buildCard());
   });
 }
 
-/* ---------- ዳማ (checkers) duel — server-authoritative ---------- */
+/* ---------- ዳማ (checkers) duel ---------- */
 function ckSideOf(p) { return (p === 1 || p === 2) ? 'red' : (p === 3 || p === 4) ? 'black' : null; }
 function ckInitial() {
   const b = Array.from({ length: 8 }, () => Array(8).fill(0));
@@ -480,7 +509,7 @@ function ckApply(bd, move) {
 }
 function ckCount(bd, side) { let n = 0; for (const row of bd) for (const p of row) if (ckSideOf(p) === side) n++; return n; }
 
-/* ---------- CPU opponent for solo duel rooms ---------- */
+/* ---------- CPU opponent ---------- */
 function ckAllCaptures(bd, side) {
   const out = [];
   for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (ckSideOf(bd[r][c]) === side) out.push(...ckCapturesFor(bd, r, c));
@@ -507,7 +536,6 @@ function ckEvaluate(bd, side) {
   return s;
 }
 function ckSearch(bd, turn, mustPiece, depth, alpha, beta, rootSide) {
-  // win/lose by pieces or no moves
   if (!ckCount(bd, 'red')) return rootSide === 'black' ? 100000 : -100000;
   if (!ckCount(bd, 'black')) return rootSide === 'red' ? 100000 : -100000;
   const moves = ckLegal(bd, turn, mustPiece);
@@ -638,7 +666,7 @@ function send(res, code, obj) {
 function readBody(req) {
   return new Promise((resolve, reject) => {
     let d = '';
-    req.on('data', c => { d += c; if (d.length > 1e5) req.destroy(); });
+    req.on('data', c => { d += c; if (d.length > 6e5) req.destroy(); });
     req.on('end', () => { try { resolve(d ? JSON.parse(d) : {}); } catch (e) { reject(e); } });
     req.on('error', reject);
   });
@@ -661,15 +689,23 @@ async function apiGet(u, res) {
   if (u.pathname === '/api/me') {
     const user = userByToken(u.searchParams.get('token'));
     if (!user) return send(res, 401, { error: 'bad-token' });
-    return send(res, 200, { user: publicUser(user), ledger: (user.ledger || []).slice(-30).reverse(), deposits: deposits.filter(d => d.userId === user.id).slice(-20).reverse(), payment: PAYMENT });
+    return send(res, 200, {
+      user: publicUser(user),
+      ledger: (user.ledger || []).slice(-30).reverse(),
+      deposits: deposits.filter(d => d.userId === user.id).slice(-20).reverse(),
+      withdrawals: withdrawals.filter(w => w.userId === user.id).slice(-20).reverse(),
+      withdrawInfo: withdrawStatus(user),
+      payment: PAYMENT
+    });
   }
   if (u.pathname === '/api/deposits') {
     if (u.searchParams.get('adminKey') !== ADMIN_KEY) return send(res, 403, { error: 'bad-admin' });
     const list = deposits.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 50).map(d => { const u = [...usersByPhone.values()].find(x => x.id === d.userId); return Object.assign({}, d, { userName: u ? u.name : '?', phone: u ? u.phone : '?', img: d.status === 'pending' ? (d.img || null) : null }); });
-    return send(res, 200, { deposits: list });
+    const wList = withdrawals.slice().sort((a, b) => b.createdAt - a.createdAt).slice(0, 50).map(w => { const u = [...usersByPhone.values()].find(x => x.id === w.userId); return Object.assign({}, w, { userName: u ? u.name : '?', phone: u ? u.phone : '?' }); });
+    return send(res, 200, { deposits: list, withdrawals: wList });
   }
   if (u.pathname === '/api/healthz') {
-    return send(res, 200, { ok: true, version: 'v55', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length });
+    return send(res, 200, { ok: true, version: 'v59', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
   }
   if (u.pathname === '/api/lobby') {
     const list = [...rooms.values()]
@@ -746,21 +782,29 @@ async function apiPost(u, req, res) {
     const amount = Math.min(100000, Math.max(5, Math.floor(+body.amount || 0)));
     const ref = normalizeRef(body.ref);
     if (ref && refTaken(null, ref, null)) return send(res, 400, { error: 'ref-used' });
-    const img = (typeof body.img === 'string' && body.img.indexOf('data:image') === 0 && body.img.length <= 180000) ? body.img : null;
+    const img = (typeof body.img === 'string' && body.img.indexOf('data:image') === 0 && body.img.length <= 450000) ? body.img : null;
     const ocr = String(body.ocr || '').slice(0, 3000);
     const parsed = ocr ? parsePaymentText(ocr) : { amount: null, ref: null };
     const sms = String(body.sms || '').slice(0, 3000);
     const smsParsed = sms ? parsePaymentText(sms) : { amount: null, ref: null };
     const dep = { id: key().slice(0, 10), userId: user.id, amount, ref: ref || parsed.ref || smsParsed.ref || null, img, ocr, sms: sms || null, mismatch: !!((parsed.amount && parsed.amount !== amount) || (smsParsed.amount && smsParsed.amount !== amount)), status: 'pending', createdAt: Date.now() };
     deposits.push(dep); saveData();
-    // v50 automatic deposit: matching payment SMS / receipt screenshot credits instantly (amount + unique transaction code must match; SMS must mention our Telebirr/CBE number; over-limit or mismatched deposits stay pending for one-tap admin confirm)
-    const AUTO_MAX = 5000;
+    const AUTO_MAX = 10000;
     if (dep.status === 'pending' && amount <= AUTO_MAX) {
       const refFree = r => !!r && !usedRefs.has(r) && !deposits.some(d => d.id !== dep.id && d.ref === r);
       const smsDigits = sms.replace(/[^0-9]/g, '');
+      const tbShort = PAYMENT.telebirr.slice(-9);
+      const cbeTail = PAYMENT.cbe.slice(-4);
+      const smsHasAccount = smsDigits.includes(tbShort) || smsDigits.includes(PAYMENT.cbe) || (/(?:cbe|commercial|1\*+)/i.test(sms) && sms.includes(cbeTail));
       let via = null, useRef = null;
-      if (sms && smsParsed.amount === amount && smsParsed.ref && refFree(smsParsed.ref) && (!ref || ref === smsParsed.ref) && (smsDigits.includes(PAYMENT.telebirr) || smsDigits.includes(PAYMENT.cbe))) { via = 'sms-auto'; useRef = smsParsed.ref; }
-      else if (img && parsed.amount === amount && parsed.ref && refFree(parsed.ref) && (!ref || ref === parsed.ref)) { via = 'ocr-auto'; useRef = parsed.ref; }
+      if (sms && smsParsed.amount === amount && smsParsed.ref && refFree(smsParsed.ref) && (!ref || ref === smsParsed.ref) && smsHasAccount) {
+        via = 'sms-auto'; useRef = smsParsed.ref;
+      } else if (img && parsed.amount === amount && (parsed.ref || ref)) {
+        const candidateRef = parsed.ref || ref;
+        if (refFree(candidateRef) && (!ref || !parsed.ref || ref === parsed.ref) && /\d/.test(candidateRef) && candidateRef.length >= 6) {
+          via = 'ocr-auto'; useRef = candidateRef;
+        }
+      }
       if (via) { creditDeposit(dep, via, useRef); saveData(); }
     }
     return send(res, 200, { ok: true, deposit: dep, auto: dep.status === 'credited', payment: PAYMENT });
@@ -774,8 +818,44 @@ async function apiPost(u, req, res) {
     else { dep.status = 'rejected'; saveData(); }
     return send(res, 200, { ok: true, status: dep.status, bonus: dep.bonus || 0, firstDeposit: !!dep.firstDeposit });
   }
+  if (p === '/api/withdraw-request') {
+    const user = userByToken(body.token);
+    if (!user) return send(res, 401, { error: 'bad-token' });
+    const amount = Math.floor(+body.amount || 0);
+    if (amount < 100) return send(res, 400, { error: 'min-withdraw', min: 100 });
+    const ws = withdrawStatus(user);
+    if (ws.remainingPlay > 0) return send(res, 400, { error: 'play-required', remainingPlay: ws.remainingPlay });
+    if ((user.balance || 0) < amount) return send(res, 400, { error: 'insufficient-funds' });
+    const method = body.method === 'cbe' ? 'cbe' : 'telebirr';
+    const account = String(body.account || '').replace(/\s+/g, '').slice(0, 30);
+    const accountName = String(body.accountName || '').trim().slice(0, 40);
+    if (account.length < 9 || !accountName) return send(res, 400, { error: 'bad-input' });
+    user.balance -= amount;
+    const w = { id: key().slice(0, 10), userId: user.id, amount, method, account, accountName, status: 'pending', createdAt: Date.now() };
+    withdrawals.push(w);
+    addLedger(user, 'withdraw-req', -amount, 'Withdraw ' + method.toUpperCase() + ' ' + account);
+    saveData();
+    return send(res, 200, { ok: true, withdrawal: w, balance: user.balance });
+  }
+  if (p === '/api/withdraw-verify') {
+    if (body.adminKey !== ADMIN_KEY) return send(res, 403, { error: 'bad-admin' });
+    const w = withdrawals.find(x => x.id === body.id);
+    if (!w) return send(res, 404, { error: 'not-found' });
+    if (w.status !== 'pending') return send(res, 400, { error: 'already-done' });
+    if (body.approve) {
+      w.status = 'paid'; w.paidAt = Date.now();
+    } else {
+      w.status = 'rejected'; w.rejectedAt = Date.now();
+      const u = [...usersByPhone.values()].find(x => x.id === w.userId);
+      if (u) {
+        u.balance = (u.balance || 0) + w.amount;
+        addLedger(u, 'withdraw-refund', w.amount, 'Withdrawal rejected/refunded');
+      }
+    }
+    saveData();
+    return send(res, 200, { ok: true, status: w.status });
+  }
   if (p === '/api/auto-match') {
-    // host pastes the Telebirr/CBE payment SMS -> system matches + credits by itself
     if (body.adminKey !== ADMIN_KEY) return send(res, 403, { error: 'bad-admin' });
     const parsed = parsePaymentText(body.text);
     if (!parsed.amount) return send(res, 400, { error: 'cannot-parse', parsed });
@@ -790,7 +870,6 @@ async function apiPost(u, req, res) {
     return send(res, 200, { ok: true, matched: true, deposit: match, userName: u ? u.name : '', parsed });
   }
   if (p === '/api/auto-match-room') {
-    // host pastes a room-payment SMS -> matching claimed player is verified by itself
     const rm = rooms.get(body.code);
     if (!rm) return send(res, 404, { error: 'room-not-found' });
     if (rm.hostKey !== body.hostKey) return send(res, 403, { error: 'bad-host' });
@@ -856,7 +935,6 @@ async function apiPost(u, req, res) {
     if (room.status !== 'lobby') return send(res, 400, { error: 'already-started' });
     const player = { id: key().slice(0, 10), name, cards: null, paid: false, claimed: false, tipPaid: false, tipClaimed: false, score: 0, lines: 0, finished: false, finishedAt: 0, userId: linkedUser ? linkedUser.id : null, walletPaid: false };
     room.players.push(player);
-    // v52 automatic deduction: logged-in player with enough balance is charged the entry fee instantly on join (duel games pool/billiards/checkers: only first 2 paid slots auto-charge; watchers keep manual pay)
     let autoPaid = false;
     if (linkedUser && room.entryFee > 0 && (linkedUser.balance || 0) >= room.entryFee) {
       const duelGame = (room.game === 'pool' || room.game === 'billiards' || room.game === 'checkers');
@@ -893,19 +971,17 @@ async function apiPost(u, req, res) {
     return send(res, result.ok ? 200 : 400, result);
   }
   if (p === '/api/pay') {
-    // player claims they paid — stays unverified until the host confirms
     const player = room.players.find(x => x.id === body.playerId);
     if (!player) return send(res, 404, { error: 'player-not-found' });
     const ref = normalizeRef(body.ref);
     if (ref && refTaken(room, ref, player)) return send(res, 400, { error: 'ref-used' });
     player.claimed = true;
     if (ref) player.claimedRef = ref;
-    if (typeof body.img === 'string' && body.img.indexOf('data:image') === 0 && body.img.length <= 180000) player.claimImg = body.img;
+    if (typeof body.img === 'string' && body.img.indexOf('data:image') === 0 && body.img.length <= 450000) player.claimImg = body.img;
     if (body.ocr) player.claimOcr = String(body.ocr).slice(0, 2000);
     return send(res, 200, { ok: true, claimed: true });
   }
   if (p === '/api/verify') {
-    // host (or trusted verifier) manually confirms the money arrived
     if (room.hostKey !== body.hostKey) return send(res, 403, { error: 'bad-host' });
     const player = room.players.find(x => x.id === body.playerId);
     if (!player) return send(res, 404, { error: 'player-not-found' });
@@ -916,14 +992,13 @@ async function apiPost(u, req, res) {
     return send(res, 200, { ok: true, paid: player.paid });
   }
   if (p === '/api/tip') {
-    // player optionally supports the prize — claimed, awaiting host verification
     const player = room.players.find(x => x.id === body.playerId);
     if (!player) return send(res, 404, { error: 'player-not-found' });
     const ref = normalizeRef(body.ref);
     if (ref && refTaken(room, ref, player)) return send(res, 400, { error: 'ref-used' });
     player.tipClaimed = true;
     if (ref) player.tipRef = ref;
-    if (typeof body.img === 'string' && body.img.indexOf('data:image') === 0 && body.img.length <= 180000) player.claimImg = body.img;
+    if (typeof body.img === 'string' && body.img.indexOf('data:image') === 0 && body.img.length <= 450000) player.claimImg = body.img;
     if (body.ocr) player.claimOcr = String(body.ocr).slice(0, 2000);
     return send(res, 200, { ok: true, tipClaimed: true });
   }
@@ -1152,7 +1227,7 @@ async function apiPost(u, req, res) {
     const player = room.players.find(x => x.id === body.playerId);
     if (!player) return send(res, 404, { error: 'player-not-found' });
     const elapsed = Math.max(0, (Date.now() - (room.playStartedAt || Date.now())) / 1000);
-    const cap = 500 + elapsed * (room.mode === 'classic' ? 120 : 250); // generous anti-cheat ceiling; host still verifies winner payout manually
+    const cap = 500 + elapsed * (room.mode === 'classic' ? 120 : 250);
     let score = Math.floor(+body.score || 0);
     if (score < 0) score = 0;
     if (score > cap) score = Math.floor(cap);
@@ -1201,7 +1276,6 @@ const server = http.createServer((req, res) => {
   return staticFile(u.pathname, res);
 });
 
-// auto-start: when the countdown ends and at least 2 players are in, the game begins
 setInterval(() => {
   const now = Date.now();
   for (const room of rooms.values()) {
@@ -1211,7 +1285,6 @@ setInterval(() => {
   }
 }, 1000);
 
-// clean up rooms older than 3 hours
 setInterval(() => {
   const cutoff = Date.now() - 3 * 3600 * 1000;
   for (const [code, r] of rooms) if (r.createdAt < cutoff) rooms.delete(code);
