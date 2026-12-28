@@ -3,22 +3,35 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Block Blast Solo — ሰባ ደረጃ ጌም ዞን</title>
+<title>🎱 Pool Solo — ሰባ ደረጃ ጌም ዞን</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<meta name="theme-color" content="#1d3a5c">
+<meta name="theme-color" content="#141e30">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+  .pool-canvas {
+    touch-action: none;
+    -webkit-touch-callout: none;
+    user-select: none;
+    cursor: crosshair;
+    display: block;
+    width: 100%;
+    max-width: 800px;
+    height: auto;
+    margin: 0 auto;
+    border-radius: 12px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+  }
+</style>
 </head>
 <body data-theme="midnight">
 <div class="app">
   <div class="bb-stage">
     <div class="bb-appbar">
       <a class="bb-iconbtn" href="index.html">🏠</a>
-      <select id="modeSel" class="bb-title">
-        <option value="falling" data-i18n="bbFallingMode">🧱 Falling (50) ▾</option>
-      </select>
+      <div class="bb-title" data-i18n="poolGame">🎱 Pool · 8-Ball</div>
       <button class="bb-iconbtn" id="gearBtn">⚙️</button>
       <select id="themeSel" class="mini-select" style="display:none">
         <option value="midnight" data-i18n="thMidnight"></option>
@@ -28,143 +41,429 @@
     </div>
 
     <div class="bb-row">
-      <a class="bb-pill" href="block.html" data-i18n="bbMenu">← Menu</a>
-      <button class="bb-pill grow" id="modeToggle" style="display:none;">⇄</button>
+      <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
+      <span class="bb-pill grow" id="pGroupPill">🎱</span>
       <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+      <button class="bb-pill" id="pauseBtn">⏸</button>
       <button class="bb-pill" id="langBtn" data-i18n="langBtn">አማርኛ</button>
-      <button class="bb-iconbtn" id="pauseBtn" style="width:42px;height:42px;">⏸</button>
     </div>
 
-    <div class="bb-score">
-      <div class="num"><span class="crown">👑</span><span id="scoreVal">0</span></div>
-      <div class="bb-goal">
-        <div class="lab"><span data-i18n="goalWord">Goal</span> · Lv.<span id="lvVal">1</span></div>
-        <div class="val" id="goalVal">50</div>
-      </div>
+    <div id="poolTurn" style="text-align:center;font-weight:900;font-size:19px;margin:8px 0 2px;min-height:1.4em;"></div>
+    <div id="poolCounts" style="text-align:center;font-weight:800;font-size:15px;margin-bottom:6px;"></div>
+    <canvas id="poolCanvas" class="pool-canvas" width="800" height="400"></canvas>
+    <p class="hint center" id="poolMsg" style="margin-top:6px;min-height:2.4em;font-weight:800;" data-i18n="poolRules"></p>
+    <div class="pool-power">
+      <span data-i18n="powerWord">Power</span>
+      <input type="range" id="powerRange" min="10" max="100" value="75">
+      <span id="powerVal">75</span>
     </div>
-
-    <div class="bb-bars">
-      <div class="bb-bar"><div class="fill red" id="bar1Fill"></div><div class="n" id="bar1Num">0%</div></div>
-      <div class="bb-bar"><div class="fill green" id="bar2Fill"></div><div class="n" id="bar2Num">0</div></div>
-      <div class="bb-bar"><div class="fill yellow" id="bar3Fill"></div><div class="n" id="bar3Num">1</div></div>
-    </div>
-
-    <div class="block-wrap" id="fallWrap">
-      <div class="bb-frame tall">
-        <canvas id="board" class="bb-board" width="320" height="640"></canvas>
-        <div class="bb-paused" id="pauseOverlay" hidden>
-          <div data-i18n="bbPaused">⏸ Paused</div>
-          <button class="bb-pill" id="resumeBtn" data-i18n="bbResume">▶ Resume</button>
-        </div>
-      </div>
-      <div class="bb-foot">
-        <div><span id="linesVal">0</span> <span data-i18n="linesWord">Lines</span> · Lv.<span id="lvVal2">1</span></div>
-        <div class="bb-next"><span data-i18n="bbNext">Next:</span><canvas id="nextCv" width="96" height="48"></canvas></div>
-      </div>
-      <div class="bb-pad">
-        <button class="pad-btn" data-act="left">◀</button>
-        <button class="pad-btn rot" data-act="rotate">⟳</button>
-        <button class="pad-btn" data-act="right">▶</button>
-        <button class="pad-btn" data-act="down">▼</button>
-        <button class="pad-btn drop" data-act="drop">⬇</button>
-      </div>
-    </div>
-
-    <div class="block-wrap" id="classicWrap" hidden>
-      <div class="bb-frame sq">
-        <canvas id="board8" class="bb-board" width="640" height="640"></canvas>
-      </div>
-      <div class="tray" id="tray"></div>
-      <p class="hint center">Drag a shape onto the board (or tap shape → tap board) · Tap selected shape again to rotate ↻</p>
-    </div>
+    <div class="pool-power"><span data-i18n="fineAimWord">Fine aim</span><button class="btn ghost" id="aimLeftBtn" style="flex:1;padding:10px 0;">◀</button><button class="btn ghost" id="aimRightBtn" style="flex:1;padding:10px 0;">▶</button></div>
+    <button class="btn" id="shootBtn" data-i18n="shootBtn">🎱 Shoot</button>
+    <button class="btn" id="newBtn" data-i18n="playAgain" style="max-width:260px;margin:6px auto 0;"></button>
   </div>
 
+  <p class="hint center">💰 <span data-i18n="freePracticeWord">Free practice</span> · <a href="pool-host.html?mode=solo" data-i18n="paidSoloWord" style="color:var(--accent);font-weight:800;">Paid Solo vs CPU (win 50%) →</a></p>
   <p class="fineprint" data-i18n="fineprint"></p>
 </div>
 
 <div class="overlay" id="endOverlay">
   <h2 id="endTitle">🏁</h2>
-  <p id="endText" style="font-size:20px;font-weight:800;"></p>
-  <p id="endScore" style="font-size:34px;font-weight:900;color:var(--accent);"></p>
+  <p id="endText" style="font-size:19px;font-weight:800;"></p>
   <button class="btn" id="againBtn" style="max-width:280px" data-i18n="playAgain"></button>
-  <a class="btn ghost" href="block.html" style="max-width:280px;text-decoration:none;text-align:center;" data-i18n="backHome"></a>
+  <a class="btn ghost" href="index.html" style="max-width:280px;text-decoration:none;text-align:center;" data-i18n="backHome"></a>
 </div>
 
+<div class="game-pause-overlay" id="pauseOverlay" hidden>
+  <div data-i18n="bbPaused">⏸ Paused</div>
+  <button class="bb-pill" id="resumeBtn" data-i18n="bbResume">▶ Resume</button>
+  <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
+</div>
 <script src="app.js"></script>
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
-<script src="block-game.js"></script>
+<script src="pool-game.js"></script>
 <script src="wallet-ui.js"></script>
 <script>
   initI18n(); initTheme();
   const $ = id => document.getElementById(id);
-  const fmt = n => (n || 0).toLocaleString('en-US');
-  let game = null, mode = 'falling', paused = false;
+  let balls = null, groups = {}, turn = 'me', aimAngle = 0, aimPullPx = 0, stickStrikeAt = 0, stickGap0 = 0, animating = false, over = false;
+  let pocketedBy = { me: 0, cpu: 0 };
+  let isDragging = false, dragMode = null;
 
-  function setStats(score, lines, target, st) {
-    $('scoreVal').textContent = fmt(score);
-    $('goalVal').textContent = fmt(target);
-    $('linesVal').textContent = fmt(lines);
-    const lv = Math.floor((lines || 0) / 6) + 1;
-    $('lvVal').textContent = lv;
-    $('lvVal2').textContent = lv;
-    const pct = target ? Math.min(100, Math.floor((score / target) * 100)) : 0;
-    $('bar1Fill').style.width = pct + '%';
-    $('bar1Num').textContent = pct + '%';
-    $('bar2Fill').style.width = ((lines % 6) / 6 * 100) + '%';
-    $('bar2Num').textContent = fmt(lines);
-    $('bar3Fill').style.width = Math.min(100, lv * 12) + '%';
-    $('bar3Num').textContent = lv;
-  }
-  function onScore(score, lines, finished, reached, st) { setStats(score, lines, 50, st); }
-  function onEnd(reached, score, lines) {
-    $('endTitle').textContent = reached ? t('youReached') : ('🏁 ' + t('gameOverWord'));
-    $('endText').textContent = t('finalScore') + ': ' + fmt(score) + ' · ' + t('linesWord') + ': ' + fmt(lines);
-    $('endScore').textContent = fmt(score);
-    setTimeout(() => $('endOverlay').classList.add('show'), reached ? 350 : 700);
-  }
-  function setPaused(p) {
-    paused = !!p;
-    if (game && game.setPaused && mode === 'falling') game.setPaused(paused);
-    $('pauseOverlay').hidden = !paused;
-    $('pauseBtn').textContent = paused ? '▶' : '⏸';
-  }
-  function startGame(m) {
-    mode = m;
-    if (game && game.destroy) game.destroy();
-    paused = false;
-    $('endOverlay').classList.remove('show');
-    $('pauseOverlay').hidden = true;
-    $('pauseBtn').textContent = '⏸';
-    $('pauseBtn').style.display = m === 'falling' ? '' : 'none';
-    $('modeSel').value = m;
-    $('modeToggle').textContent = '⇄ ' + (m === 'falling' ? t('bbClassicShort') : t('bbFallingShort'));
-    $('fallWrap').hidden = m !== 'falling';
-    $('classicWrap').hidden = m !== 'classic';
-    document.body.classList.toggle('classic-on', m === 'classic');
-    if (m === 'falling') {
-      game = new BlockFall($('board'), { target: 50, onScore, onEnd, nextCanvas: $('nextCv') });
+  /* ---------- canvas drawing ---------- */
+  const CV = $('poolCanvas'), CX = CV.getContext('2d');
+  const M = 28, SX = x => M + (x / 100) * (800 - 2 * M), SY = y => M + (y / 50) * (400 - 2 * M);
+  const RB = (Pool.R / 100) * (800 - 2 * M);
+
+  function ballColor(id) { return Pool.COLORS[id] || Pool.COLORS[id - 8] || '#fff'; }
+
+  function drawBall(id, x, y) {
+    const px = SX(x), py = SY(y), r = RB;
+    CX.save();
+    CX.beginPath(); CX.arc(px, py, r, 0, 7); CX.clip();
+    if (id === 0) {
+      CX.fillStyle = '#ffffff'; CX.fillRect(px - r, py - r, 2 * r, 2 * r);
+      CX.fillStyle = '#dc2626'; CX.beginPath(); CX.arc(px, py - r * 0.45, r * 0.18, 0, 7); CX.fill();
+    } else if (id > 8) {
+      CX.fillStyle = '#ffffff'; CX.fillRect(px - r, py - r, 2 * r, 2 * r);
+      CX.fillStyle = ballColor(id); CX.fillRect(px - r, py - r * 0.52, 2 * r, r * 1.04);
     } else {
-      game = new BlockClassic($('board8'), $('tray'), { target: 50, onScore, onEnd });
+      CX.fillStyle = ballColor(id); CX.fillRect(px - r, py - r, 2 * r, 2 * r);
     }
-    setStats(0, 0, 50);
-    game.start();
+    CX.restore();
+    CX.beginPath(); CX.arc(px, py, r, 0, 7);
+    CX.strokeStyle = 'rgba(0,0,0,.4)'; CX.lineWidth = 1.5; CX.stroke();
+    if (id !== 0) {
+      CX.beginPath(); CX.arc(px, py, r * 0.54, 0, 7); CX.fillStyle = '#ffffff'; CX.fill();
+      CX.fillStyle = '#111827'; CX.font = '900 ' + Math.round(r * 0.65) + 'px sans-serif';
+      CX.textAlign = 'center'; CX.textBaseline = 'middle'; CX.fillText(String(id), px, py + 1);
+    }
+    CX.beginPath(); CX.arc(px - r * 0.35, py - r * 0.4, r * 0.28, 0, 7);
+    CX.fillStyle = 'rgba(255,255,255,.4)'; CX.fill();
   }
-  $('modeSel').addEventListener('change', e => startGame(e.target.value));
-  $('modeToggle').addEventListener('click', () => startGame(mode === 'falling' ? 'classic' : 'falling'));
-  $('againBtn').addEventListener('click', () => startGame(mode));
-  $('pauseBtn').addEventListener('click', () => { if (mode === 'falling') setPaused(!paused); });
-  $('resumeBtn').addEventListener('click', () => setPaused(false));
+
+  function aimInfo(cue, angle, bl) {
+    const dx = Math.cos(angle), dy = Math.sin(angle);
+    let tWall = Infinity;
+    if (dx > 0.001) tWall = Math.min(tWall, (100 - Pool.R - cue.x) / dx);
+    if (dx < -0.001) tWall = Math.min(tWall, (Pool.R - cue.x) / dx);
+    if (dy > 0.001) tWall = Math.min(tWall, (50 - Pool.R - cue.y) / dy);
+    if (dy < -0.001) tWall = Math.min(tWall, (Pool.R - cue.y) / dy);
+    let hit = null, tHit = Infinity;
+    for (const b of bl) {
+      if (b.id === 0 || b.pocketed) continue;
+      const ox = cue.x - b.x, oy = cue.y - b.y;
+      const bb = 2 * (ox * dx + oy * dy), cc = ox * ox + oy * oy - (2 * Pool.R) * (2 * Pool.R);
+      const disc = bb * bb - 4 * cc;
+      if (disc < 0) continue;
+      const t = (-bb - Math.sqrt(disc)) / 2;
+      if (t > 0 && t < tHit) { tHit = t; hit = b; }
+    }
+    if (hit && tHit < tWall) return { hx: cue.x + dx * tHit, hy: cue.y + dy * tHit, hit };
+    return { hx: cue.x + dx * tWall, hy: cue.y + dy * tWall, hit: null };
+  }
+
+  /* Clear, perfectly-proportioned cue stick */
+  function drawCueStick(cue) {
+    const ax = Math.cos(aimAngle), ay = Math.sin(aimAngle);
+    const cx = SX(cue.x), cy = SY(cue.y);
+
+    const pVal = (+$('powerRange').value) || 75;
+    const powerPull = (pVal / 100) * 35;
+    let gap = 6 + powerPull + (aimPullPx || 0);
+
+    if (stickStrikeAt) {
+      const sp = Math.min(1, (performance.now() - stickStrikeAt) / 100);
+      gap = stickGap0 * (1 - sp * 1.2);
+    }
+
+    const tx = cx - ax * (RB + gap), ty = cy - ay * (RB + gap);
+    const STICK_LEN = 175; // Fits inside screen cleanly
+    const bx = tx - ax * STICK_LEN, by = ty - ay * STICK_LEN;
+    const px = -ay, py = ax;
+
+    CX.save();
+    // Shadow
+    CX.beginPath();
+    CX.moveTo(tx + px * 3 + 3, ty + py * 3 + 3);
+    CX.lineTo(bx + px * 7 + 3, by + py * 7 + 3);
+    CX.lineTo(bx - px * 7 + 3, by - py * 7 + 3);
+    CX.lineTo(tx - px * 3 + 3, ty - py * 3 + 3);
+    CX.closePath();
+    CX.fillStyle = 'rgba(0,0,0,0.35)'; CX.fill();
+
+    // Cue body (tapered maple shaft)
+    CX.beginPath();
+    CX.moveTo(tx + px * 3.5, ty + py * 3.5);
+    CX.lineTo(bx + px * 7.5, by + py * 7.5);
+    CX.lineTo(bx - px * 7.5, by - py * 7.5);
+    CX.lineTo(tx - px * 3.5, ty - py * 3.5);
+    CX.closePath();
+    CX.fillStyle = '#d97706'; CX.fill();
+    CX.strokeStyle = '#92400e'; CX.lineWidth = 1.5; CX.stroke();
+
+    // Dark grip / butt
+    const hx = bx + ax * 65, hy = by + ay * 65;
+    CX.beginPath();
+    CX.moveTo(hx + px * 6, hy + py * 6);
+    CX.lineTo(bx + px * 7.5, by + py * 7.5);
+    CX.lineTo(bx - px * 7.5, by - py * 7.5);
+    CX.lineTo(hx - px * 6, hy - py * 6);
+    CX.closePath();
+    CX.fillStyle = '#1e293b'; CX.fill();
+
+    // White ferrule (front tip base)
+    const fx = tx - ax * 12, fy = ty - ay * 12;
+    CX.beginPath();
+    CX.moveTo(tx + px * 3.5, ty + py * 3.5);
+    CX.lineTo(fx + px * 3.8, fy + py * 3.8);
+    CX.lineTo(fx - px * 3.8, fy - py * 3.8);
+    CX.lineTo(tx - px * 3.5, ty - py * 3.5);
+    CX.closePath();
+    CX.fillStyle = '#ffffff'; CX.fill();
+
+    // Bright Blue chalk tip
+    const tipBx = tx - ax * 5, tipBy = ty - ay * 5;
+    CX.beginPath();
+    CX.moveTo(tx + px * 3.5, ty + py * 3.5);
+    CX.lineTo(tipBx + px * 3.5, tipBy + py * 3.5);
+    CX.lineTo(tipBx - px * 3.5, tipBy - py * 3.5);
+    CX.lineTo(tx - px * 3.5, ty - py * 3.5);
+    CX.closePath();
+    CX.fillStyle = '#0284c7'; CX.fill();
+
+    CX.restore();
+  }
+
+  function draw(bl, showAim) {
+    CX.fillStyle = '#5b3a1a'; CX.fillRect(0, 0, 800, 400);
+    CX.fillStyle = '#14663c'; CX.fillRect(M - 14, M - 14, 800 - 2 * (M - 14), 400 - 2 * (M - 14));
+    CX.fillStyle = '#177245'; CX.fillRect(M, M, 800 - 2 * M, 400 - 2 * M);
+    const cue = bl.find(b => b.id === 0);
+    if (showAim && cue && !cue.pocketed) {
+      const a = aimInfo(cue, aimAngle, bl);
+      CX.strokeStyle = 'rgba(255,255,255,.85)'; CX.lineWidth = 3; CX.setLineDash([10, 8]);
+      CX.beginPath(); CX.moveTo(SX(cue.x), SY(cue.y)); CX.lineTo(SX(a.hx), SY(a.hy)); CX.stroke(); CX.setLineDash([]);
+      drawCueStick(cue);
+      CX.beginPath(); CX.arc(SX(a.hx), SY(a.hy), RB, 0, 7); CX.strokeStyle = 'rgba(255,255,255,.9)'; CX.lineWidth = 2.5; CX.stroke();
+      if (a.hit) {
+        const vx = a.hit.x - a.hx, vy = a.hit.y - a.hy, vl = Math.hypot(vx, vy) || 1;
+        CX.strokeStyle = '#facc15'; CX.lineWidth = 4;
+        CX.beginPath(); CX.moveTo(SX(a.hit.x), SY(a.hit.y));
+        CX.lineTo(SX(a.hit.x + (vx / vl) * 9), SY(a.hit.y + (vy / vl) * 9)); CX.stroke();
+      }
+    }
+    for (const b of bl) if (!b.pocketed) drawBall(b.id, b.x, b.y);
+    const pr = (Pool.PR / 100) * (800 - 2 * M);
+    for (const [px, py] of Pool.POCKETS) {
+      CX.beginPath(); CX.arc(SX(px), SY(py), pr, 0, 7); CX.fillStyle = '#0a0a0a'; CX.fill();
+      CX.beginPath(); CX.arc(SX(px), SY(py), pr, 0, 7); CX.strokeStyle = '#374151'; CX.lineWidth = 3; CX.stroke();
+    }
+  }
+
+  /* Reliable 60fps frame animation */
+  function animateFrames(frames, done) {
+    if (!frames || !frames.length) { done && done(); return; }
+    animating = true;
+    const ids = balls.map(b => b.id);
+    let frameIdx = 0;
+    let lastTs = performance.now();
+
+    function step(ts) {
+      if (gamePaused) { lastTs = ts; requestAnimationFrame(step); return; }
+      const delta = ts - lastTs;
+      if (delta >= 28) {
+        lastTs = ts;
+        frameIdx++;
+        if (frameIdx >= frames.length) {
+          animating = false;
+          done && done();
+          return;
+        }
+        draw(frames[frameIdx].map((pos, i) => ({ id: ids[i], x: pos[0], y: pos[1], pocketed: false })), false);
+      }
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function strikeStick(ballsArr, done) {
+    const pVal = (+$('powerRange').value) || 75;
+    stickGap0 = 6 + (pVal / 100) * 35 + (aimPullPx || 0);
+    const startTs = performance.now();
+
+    function step(now) {
+      const elapsed = now - startTs;
+      draw(ballsArr, true);
+      if (elapsed < 110) {
+        requestAnimationFrame(step);
+      } else {
+        stickStrikeAt = 0;
+        aimPullPx = 0;
+        if (done) done();
+      }
+    }
+    stickStrikeAt = startTs;
+    requestAnimationFrame(step);
+  }
+
+  /* ---------- game flow ---------- */
+  const groupName = g => g === 'solid' ? t('solidsWord') : g === 'stripe' ? t('stripesWord') : t('openTableWord');
+  function ballName(id) { return id === 8 ? t('eightBallWord') : (id > 8 ? t('stripesWord') : t('solidsWord')) + ' ' + id; }
+  function shotMsg(res, who) {
+    let txt = '🎱 ' + who + ': ';
+    if (res.pocketed.length) txt += res.pocketed.map(ballName).join(', ') + ' ✓ ';
+    if (res.reasons.includes('scratch')) txt += t('poolFoulScratch') + ' ';
+    else if (res.reasons.includes('wrongHit')) txt += t('poolFoulWrong') + ' ';
+    else if (res.reasons.includes('noHit')) txt += t('poolFoulNoHit') + ' ';
+    if (res.assigned) txt += '→ ' + (res.assigned.type === 'solid' ? t('solidsWord') : t('stripesWord'));
+    return txt.trim();
+  }
+
+  function render() {
+    $('pGroupPill').textContent = '🎱 ' + groupName(groups.me);
+    $('poolTurn').textContent = over ? '🏁 ' + t('gameOverWord') : (turn === 'me' ? t('yourTurn') : t('oppTurn') + ' (CPU)');
+    $('poolCounts').textContent = '⚪ ' + Pool.remaining(balls, 'solid') + ' ' + t('solidsWord') + ' · 🎱 ' + Pool.remaining(balls, 'stripe') + ' ' + t('stripesWord') + ' · 8×' + Pool.remaining(balls, 'eight') + '  —  ' + t('pocketedWord') + ': ' + pocketedBy.me + ' · ' + pocketedBy.cpu;
+    $('shootBtn').disabled = over || turn !== 'me' || animating;
+    $('shootBtn').style.opacity = $('shootBtn').disabled ? '.55' : '1';
+    if (!animating) draw(balls, !over && turn === 'me');
+  }
+
+  function finish(w) {
+    over = true;
+    render();
+    $('endTitle').textContent = w === 'me' ? t('youWon') : ('🏁 ' + t('winnerIs').replace('{name}', 'CPU'));
+    $('endText').textContent = t('pocketedWord') + ': ' + pocketedBy.me + ' · ' + pocketedBy.cpu;
+    setTimeout(() => $('endOverlay').classList.add('show'), 600);
+  }
+
+  function doShot(shooter, angle, power) {
+    const sim = Pool.simulateShot(balls, angle, power);
+    animateFrames(sim.frames, () => {
+      const opp = shooter === 'me' ? 'cpu' : 'me';
+      const res = Pool.resolveShot({ balls, groups }, shooter, opp, sim);
+      balls = res.balls; groups = res.groups;
+      pocketedBy[shooter] += res.pocketed.length;
+      $('poolMsg').textContent = shotMsg(res, shooter === 'me' ? t('youWord') : 'CPU');
+      if (res.winnerId) { render(); finish(res.winnerId); return; }
+      turn = res.continueTurn ? shooter : opp;
+      render();
+      if (turn === 'cpu') setTimeout(function tryCpu() { if (gamePaused) { setTimeout(tryCpu, 300); return; } cpuShot(); }, 650);
+    });
+  }
+
+  function cpuShot() {
+    if (over) return;
+    const s = Pool.aiChooseShot(balls, groups, 'cpu', 'me');
+    doShot('cpu', s.angle, s.power);
+  }
+
+  function playerShoot() {
+    if (over || turn !== 'me' || animating || stickStrikeAt) return;
+    const rawVal = +$('powerRange').value || 75;
+    const pw = Math.max(0.1, Math.min(1.0, rawVal / 100));
+    strikeStick(balls, () => doShot('me', aimAngle, pw));
+  }
+  $('shootBtn').addEventListener('click', playerShoot);
+
+  /* Touch Aim Controls */
+  function pointerTable(e) {
+    const rect = CV.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width * 800;
+    const py = (e.clientY - rect.top) / rect.height * 400;
+    return {
+      x: (px - M) / (800 - 2 * M) * 100,
+      y: (py - M) / (400 - 2 * M) * 50,
+      screenX: px,
+      screenY: py
+    };
+  }
+
+  CV.addEventListener('pointerdown', e => {
+    if (over || turn !== 'me' || animating || stickStrikeAt) return;
+    e.preventDefault();
+    CV.setPointerCapture(e.pointerId);
+    isDragging = true;
+
+    const cue = balls.find(b => b.id === 0);
+    if (!cue || cue.pocketed) return;
+
+    const p = pointerTable(e);
+    const cueScreenX = SX(cue.x), cueScreenY = SY(cue.y);
+    const dx = Math.cos(aimAngle), dy = Math.sin(aimAngle);
+
+    const vtx = p.screenX - cueScreenX;
+    const vty = p.screenY - cueScreenY;
+    const projBack = -(vtx * dx + vty * dy);
+    const projPerp = Math.abs(-vtx * dy + vty * dx);
+
+    // If touching the stick behind cue ball -> pull mode
+    if (projBack > 10 && projBack < 200 && projPerp < 35) {
+      dragMode = 'pull';
+    } else {
+      dragMode = 'aim';
+      aimAngle = Math.atan2(p.y - cue.y, p.x - cue.x);
+      draw(balls, true);
+    }
+  });
+
+  CV.addEventListener('pointermove', e => {
+    if (!isDragging || over || turn !== 'me' || animating || stickStrikeAt) return;
+    e.preventDefault();
+    const cue = balls.find(b => b.id === 0);
+    if (!cue || cue.pocketed) return;
+
+    const p = pointerTable(e);
+
+    if (dragMode === 'aim') {
+      aimAngle = Math.atan2(p.y - cue.y, p.x - cue.x);
+      draw(balls, true);
+    } else if (dragMode === 'pull') {
+      const cueScreenX = SX(cue.x), cueScreenY = SY(cue.y);
+      const dx = Math.cos(aimAngle), dy = Math.sin(aimAngle);
+      const vtx = p.screenX - cueScreenX;
+      const vty = p.screenY - cueScreenY;
+      const pull = -(vtx * dx + vty * dy) - RB;
+      aimPullPx = Math.max(0, Math.min(80, pull));
+      const computedPower = Math.round(Math.max(10, Math.min(100, (aimPullPx / 70) * 90 + 10)));
+      $('powerRange').value = computedPower;
+      $('powerVal').textContent = computedPower;
+      draw(balls, true);
+    }
+  });
+
+  function endPointer() {
+    if (!isDragging) return;
+    isDragging = false;
+    const wasPull = aimPullPx;
+    if (dragMode === 'pull' && wasPull >= 20) {
+      playerShoot();
+    } else {
+      aimPullPx = 0;
+      draw(balls, true);
+    }
+    dragMode = null;
+  }
+
+  CV.addEventListener('pointerup', endPointer);
+  CV.addEventListener('pointercancel', endPointer);
+
+  $('powerRange').addEventListener('input', e => {
+    $('powerVal').textContent = e.target.value;
+    if (!animating && !over && turn === 'me') draw(balls, true);
+  });
+
+  function bindFine(id, dir) {
+    const el = $(id); if (!el) return; let int = null;
+    const step = () => {
+      if (over || turn !== 'me' || animating || stickStrikeAt) return;
+      aimAngle += dir * 0.015;
+      draw(balls, true);
+    };
+    el.addEventListener('pointerdown', e => { e.preventDefault(); step(); int = setInterval(step, 45); });
+    ['pointerup','pointerleave','pointercancel'].forEach(t => el.addEventListener(t, () => { if (int) { clearInterval(int); int = null; } }));
+  }
+  bindFine('aimLeftBtn', -1); bindFine('aimRightBtn', 1);
+
+  function newGame() {
+    balls = Pool.rackBalls(); groups = {}; turn = 'me'; aimAngle = 0; over = false;
+    pocketedBy = { me: 0, cpu: 0 };
+    $('endOverlay').classList.remove('show');
+    $('poolMsg').textContent = t('poolRules');
+    render();
+  }
+  $('againBtn').addEventListener('click', newGame);
+  $('newBtn').addEventListener('click', newGame);
   $('gearBtn').addEventListener('click', () => {
     const sel = $('themeSel');
     const order = ['midnight', 'gold', 'ethiopia'];
     sel.value = order[(order.indexOf(sel.value) + 1) % order.length];
     sel.dispatchEvent(new Event('change'));
   });
-  window.onLangChange = () => { $('modeToggle').textContent = '⇄ ' + (mode === 'falling' ? t('bbClassicShort') : t('bbFallingShort')); };
 
   async function loadBal() {
     try {
+      const fmt = n => (n || 0).toLocaleString('en-US');
       const u = (typeof bbUser === 'function') ? bbUser() : null;
       if (u && u.balance != null) $('balPill').textContent = '💰 ' + fmt(u.balance) + ' ETB';
       if (typeof bbToken === 'function' && bbToken() && typeof bbMe === 'function') {
@@ -173,43 +472,24 @@
       }
     } catch (e) {}
   }
-
-  // touch pad (hold to repeat for left/right/down)
-  function hold(el, fn, repeat) {
-    let int = null;
-    const stop = () => { if (int) { clearInterval(int); int = null; } };
-    el.addEventListener('pointerdown', e => { e.preventDefault(); fn(); if (repeat) { stop(); int = setInterval(fn, 80); } });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => el.addEventListener(ev, stop));
-  }
-  document.querySelectorAll('.pad-btn').forEach(b => {
-    const act = b.dataset.act;
-    hold(b, () => {
-      if (!game || mode !== 'falling' || paused) return;
-      if (act === 'left') game.move(-1);
-      else if (act === 'right') game.move(1);
-      else if (act === 'rotate') game.rotate();
-      else if (act === 'down') game.stepDown(true);
-      else if (act === 'drop') game.hardDrop();
-    }, act === 'left' || act === 'right' || act === 'down');
-  });
-
-  document.addEventListener('keydown', e => {
-    if (!game) return;
-    if (mode === 'falling') {
-      if (e.key === 'p' || e.key === 'P') { setPaused(!paused); return; }
-      if (paused) return;
-      if (e.key === 'ArrowLeft') { game.move(-1); e.preventDefault(); }
-      else if (e.key === 'ArrowRight') { game.move(1); e.preventDefault(); }
-      else if (e.key === 'ArrowDown') { game.stepDown(true); e.preventDefault(); }
-      else if (e.key === 'ArrowUp' || e.key === 'x' || e.key === 'X') { game.rotate(); e.preventDefault(); }
-      else if (e.key === ' ') { game.hardDrop(); e.preventDefault(); }
-    } else if ((e.key === 'r' || e.key === 'R') && game.rotateSel) {
-      game.rotateSel(game.sel); game.renderTray(); game.draw();
-    }
-  });
-
+  window.onLangChange = () => { render(); };
   loadBal();
-  startGame('falling');
+  newGame();
+
+  /* pause button */
+  let gamePaused = false;
+  function setGamePaused(p) {
+    gamePaused = !!p;
+    const ov = $('pauseOverlay'); if (ov) ov.hidden = !gamePaused;
+    const pb = $('pauseBtn'); if (pb) pb.textContent = gamePaused ? '▶' : '⏸';
+  }
+  if ($('pauseBtn')) $('pauseBtn').addEventListener('click', () => setGamePaused(!gamePaused));
+  if ($('resumeBtn')) $('resumeBtn').addEventListener('click', () => setGamePaused(false));
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+    if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') setGamePaused(!gamePaused);
+  });
 </script>
 </body>
 </html>
