@@ -337,8 +337,8 @@ body.home .qr { width:190px; height:190px; }
 .game-pause-overlay .bb-pill { font-size:16px; padding:12px 22px; }
 
 /* v49 — payment numbers can be selected/copied; tap-to-copy buttons row */
-#payNums { user-select:text; -webkit-user-select:text; -webkit-touch-callout:text; }
-.pay-copy-row { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+#payNums { user-select:text; -webkit-user-select:text; -webkit-touch-callout:text; line-height:1.35; }
+.pay-copy-row { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; align-items:center; min-height:40px; }
 .pay-copy-row .mini-btn { cursor:pointer; font-size:14px; padding:8px 14px; }
 
 /* v51 — wallet stability: reserve space for async content, steady digits, no scroll-anchor jumps */

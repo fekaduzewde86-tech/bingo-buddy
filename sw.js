@@ -1,5 +1,5 @@
 /* ሰባ ደረጃ ጌም ዞን service worker — caches the app shell so it installs and loads fast */
-const CACHE = 'bingo-buddy-v53';
+const CACHE = 'bingo-buddy-v56';
 const ASSETS = [
   '/', '/index.html', '/solo.html', '/host.html', '/join.html', '/play.html',
   '/style.css', '/app.js', '/i18n.js', '/theme.js',
@@ -27,6 +27,16 @@ self.addEventListener('fetch', e => {
         if (res && res.type === 'basic') { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
         return res;
       }).catch(() => caches.match(e.request).then(hit => hit || caches.match('/index.html')))
+    );
+    return;
+  }
+  // code files: network-first (revalidate) so JS/CSS updates reach phones immediately, cache only as offline fallback
+  if (u.pathname.endsWith('.js') || u.pathname.endsWith('.css')) {
+    e.respondWith(
+      fetch(e.request, { cache: 'no-cache' }).then(res => {
+        if (res && res.type === 'basic') { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
+        return res;
+      }).catch(() => caches.match(e.request))
     );
     return;
   }

@@ -161,7 +161,7 @@ async function bbCopyText(str) {
   try {
     const ta = document.createElement('textarea');
     ta.value = str; ta.style.position = 'fixed'; ta.style.opacity = '0';
-    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, str.length);
+    document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, str.length);
     const ok = document.execCommand('copy'); ta.remove(); return ok;
   } catch (e) { return false; }
 }
@@ -170,8 +170,13 @@ function bbWirePaymentCopy() {
   if (!src || src.dataset.copyWired) return;
   src.dataset.copyWired = '1';
   const hasT = window.t || function (k) { return k; };
-  const row = document.createElement('div');
-  row.className = 'pay-copy-row';
+  let row = document.getElementById('payCopyRow');
+  if (!row) {
+    row = document.createElement('div');
+    row.className = 'pay-copy-row';
+  } else {
+    row.className = (row.className + ' pay-copy-row').trim();
+  }
   [['telebirr', 0, 'copyTelebirrWord', '📋 Copy Telebirr'], ['cbe', 1, 'copyCbeWord', '📋 Copy CBE']].forEach(function (pair) {
     const btn = document.createElement('button');
     btn.type = 'button'; btn.className = 'mini-btn';
@@ -180,16 +185,19 @@ function bbWirePaymentCopy() {
     btn.addEventListener('click', async () => {
       const nums = bbParsePayNumbers(src.textContent);
       const num = nums[pair[1]];
-      if (!num) return;
+      if (!num) { btn.textContent = '…'; return; }
       if (await bbCopyText(num)) {
         let done = hasT('copiedWord'); if (!done || done === 'copiedWord') done = '✓ Copied';
         btn.textContent = done;
         setTimeout(() => { btn.textContent = label; }, 1800);
+      } else {
+        btn.textContent = num;
+        setTimeout(() => { btn.textContent = label; }, 4000);
       }
     });
     row.appendChild(btn);
   });
-  src.parentNode.insertBefore(row, src.nextSibling);
+  if (!document.getElementById('payCopyRow')) src.parentNode.insertBefore(row, src.nextSibling);
 }
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bbWirePaymentCopy);
