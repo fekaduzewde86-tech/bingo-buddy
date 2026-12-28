@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ሰባ ደረጃ ጌም ዞን — Games & Wallet</title>
+<title>ሰባ ደረጃ ጌም ዞன் — Games & Wallet</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -47,10 +47,10 @@
       <a class="btn off" href="join.html" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
     </div>
 
-    <!-- 2. ብሎክ ቴትሪስ (ፕላስ ቱ) -->
+    <!-- 2. ብሎክ ቴትሪስ (ብሎክ ፕላስ ቱ) -->
     <p style="font-weight:900;font-size:18px;margin:14px 0 6px;">🧱 ብሎክ ፕላስ ቱ · Block Puzzle</p>
     <div class="mode-row">
-      <a class="btn" href="block-solo.html" data-i18n="playFree" style="text-decoration:none;text-align:center;"></a>
+      <a class="btn" href="block.html" style="text-decoration:none;text-align:center;">🎮 Play Block</a>
       <a class="btn off" href="block-host.html" data-i18n="hostShort" style="text-decoration:none;text-align:center;"></a>
       <a class="btn off" href="block-join.html" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
     </div>
@@ -132,27 +132,15 @@
 <div class="overlay" id="howtoOverlay">
   <h2 data-i18n="howtoTitle"></h2>
   <div class="howto-body">
-    <p data-i18n="howto1"></p>
-    <p data-i18n="howto2"></p>
-    <p data-i18n="howto3"></p>
-    <p data-i18n="howto4"></p>
-    <p data-i18n="howto5"></p>
-    <p data-i18n="howto6"></p>
     <p>🧱 <b>Block Puzzle (ፕላስ ቱ)</b> — ሰሌዳው ላይ ብሎኮችን በማስቀመጥ መስመሮችን አጥፉ።</p>
     <p>🐍 <b>Snake</b> — እባቡን በመምራት ምግቦችን ብሉና አሳድጉ።</p>
-    <p>♟ <b>ዳማ (Checkers)</b> — 1v1. የጠላትን ጠጠሮች በመዝለል በሉ።</p>
-    <p>🎱 <b>Pool 8-Ball</b> — 1v1. የእርሶን ኳሶች (ሙሉ ወይም ሰንበር) ከጨረሱ በኋላ ጥቁሯን 8 ቁጥር ያስገቡ።</p>
-    <p>🔴 <b>ካራምቦላ (Billiards)</b> — 1v1. ነጩ ኳስ ሁለቱንም ኳሶች በአንድ ምት እንዲመታ በማድረግ ነጥብ ይሰብስቡ።</p>
+    <p>♟ <b>ዳማ (Checkers)</b> — የጠላትን ጠጠሮች በመዝለል በሉ።</p>
+    <p>🎱 <b>Pool 8-Ball</b> — የእርሶን ኳሶች ከጨረሱ በኋላ ጥቁሯን 8 ቁጥር ያስገቡ።</p>
+    <p>🔴 <b>ካራምቦላ (Billiards)</b> — ነጩ ኳስ ሁለቱንም ኳሶች በአንድ ምት እንዲመታ በማድረግ ነጥብ ይሰብስቡ።</p>
     <p>🟡 <b>Keno 40 / 80</b> — ቁጥሮችን ይምረጡ፤ ብዙ ቁጥር በወጣ ቁጥር ከፍተኛ ብር ያሸንፋሉ።</p>
     <p>✈️ <b>Aviator</b> — አውሮፕላኑ ወደ ላይ ሲበር ብዜቱ ያድጋል፤ ሳያመልጥ Cash Out ይበሉ!</p>
   </div>
   <button class="btn" id="howtoClose" style="max-width:260px">✕</button>
-</div>
-
-<div class="overlay" id="installOverlay">
-  <h2 data-i18n="installTitle">📲 Install ሰባ ደረጃ ጌም ዞን</h2>
-  <div class="howto-body" id="installSteps"></div>
-  <button class="btn" id="installClose" style="max-width:260px">✕</button>
 </div>
 
 <script src="app.js"></script>
@@ -168,6 +156,7 @@
   const ov = document.getElementById('howtoOverlay');
   document.getElementById('howtoBtn').addEventListener('click', () => ov.classList.add('show'));
   document.getElementById('howtoClose').addEventListener('click', () => ov.classList.remove('show'));
+  ov.index.html = '';
   ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('show'); });
 </script>
 </body>
