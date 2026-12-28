@@ -198,7 +198,7 @@ function withdrawStatus(u) {
   let req = u ? (u.wageringRequired || 0) : 0;
   if (!req && u) {
     const totalBonus = ledger.filter(l => l.type === 'deposit-bonus').reduce((s, l) => s + (l.amount || 0), 0);
-    if (totalBonus > 0) req = totalBonus * 6; // (deposit + 50% bonus) * 2 = bonus * 6
+    if (totalBonus > 0) req = totalBonus * 6;
   }
   const remainingPlay = Math.max(0, req - played);
   return { played, required: req, remainingPlay };
@@ -705,7 +705,7 @@ async function apiGet(u, res) {
     return send(res, 200, { deposits: list, withdrawals: wList });
   }
   if (u.pathname === '/api/healthz') {
-    return send(res, 200, { ok: true, version: 'v59', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
+    return send(res, 200, { ok: true, version: 'v60', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
   }
   if (u.pathname === '/api/lobby') {
     const list = [...rooms.values()]
@@ -905,16 +905,24 @@ async function apiPost(u, req, res) {
     const user = userByToken(body.token);
     if (!user) return send(res, 401, { error: 'bad-token' });
     const rm = rooms.get(body.code);
-    if (!rm) return send(res, 404, { error: 'room-not-found' });
-    const player = rm.players.find(x => x.id === body.playerId);
-    if (!player) return send(res, 404, { error: 'player-not-found' });
-    if (player.paid) return send(res, 200, { ok: true, already: true, balance: user.balance || 0 });
-    if (!rm.entryFee || rm.entryFee <= 0) return send(res, 400, { error: 'free-room' });
-    if ((user.balance || 0) < rm.entryFee) return send(res, 400, { error: 'insufficient-funds' });
-    user.balance -= rm.entryFee;
-    addLedger(user, 'entry', -rm.entryFee, 'Room ' + rm.code);
-    if (!player.userId) player.userId = user.id;
-    player.paid = true; player.walletPaid = true; player.claimed = true;
+    if (rm) {
+      const player = rm.players.find(x => x.id === body.playerId);
+      if (player) {
+        if (player.paid) return send(res, 200, { ok: true, already: true, balance: user.balance || 0 });
+        if ((user.balance || 0) < rm.entryFee) return send(res, 400, { error: 'insufficient-funds' });
+        user.balance -= rm.entryFee;
+        addLedger(user, 'entry', -rm.entryFee, 'Room ' + rm.code);
+        if (!player.userId) player.userId = user.id;
+        player.paid = true; player.walletPaid = true; player.claimed = true;
+        saveData();
+        return send(res, 200, { ok: true, balance: user.balance });
+      }
+    }
+    // Generic solo stake deduction (e.g. from Keno, Aviator, Bingo, etc.)
+    const amt = Math.floor(+body.amount || 2);
+    if ((user.balance || 0) < amt) return send(res, 400, { error: 'insufficient-funds' });
+    user.balance -= amt;
+    addLedger(user, 'game-stake', -amt, body.code ? 'Game ' + body.code : 'Game play');
     saveData();
     return send(res, 200, { ok: true, balance: user.balance });
   }
