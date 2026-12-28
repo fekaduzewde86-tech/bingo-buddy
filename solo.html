@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ሰባ ደረጃ ጌም ዞን — Solo</title>
+<title>ሰባ ደረጃ ጌም ዞን — Solo Bingo</title>
 <link rel="stylesheet" href="style.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -11,6 +11,49 @@
 <meta name="theme-color" content="#141e30">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  .stake-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    padding: 8px 10px;
+    margin: 8px 0;
+    font-size: 13px;
+    font-weight: 800;
+  }
+  .stake-chip {
+    background: #1e2638;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 8px;
+    color: #cbd5e1;
+    font-size: 12px;
+    font-weight: 900;
+    padding: 4px 8px;
+    cursor: pointer;
+  }
+  .stake-chip.active {
+    background: #22c55e;
+    color: #064e3b;
+    border-color: #22c55e;
+  }
+  .custom-stake-input {
+    width: 65px;
+    background: #121722;
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 8px;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 900;
+    text-align: center;
+    padding: 4px;
+    outline: none;
+  }
+</style>
 </head>
 <body data-theme="midnight">
 <canvas id="confetti"></canvas>
@@ -20,6 +63,7 @@
     <a class="backlink" href="index.html" data-i18n="backHome"></a>
     <div class="spacer"></div>
     <div class="controls">
+      <a class="mini-btn" href="wallet.html" id="balTag" style="font-weight:900; color:#22c55e; text-decoration:none;">💰 0 ETB</a>
       <select id="themeSel" class="mini-select">
         <option value="midnight" data-i18n="thMidnight"></option>
         <option value="gold" data-i18n="thGold"></option>
@@ -39,6 +83,19 @@
       <div class="stat"><b id="statWins">0</b><small data-i18n="wins"></small></div>
     </div>
   </header>
+
+  <!-- Stake / Bet Bar (2 to 500+ Birr & Custom Input) -->
+  <div class="stake-bar">
+    <span>💎 Stake:</span>
+    <button type="button" class="stake-chip active" data-v="2">2</button>
+    <button type="button" class="stake-chip" data-v="5">5</button>
+    <button type="button" class="stake-chip" data-v="10">10</button>
+    <button type="button" class="stake-chip" data-v="20">20</button>
+    <button type="button" class="stake-chip" data-v="50">50</button>
+    <button type="button" class="stake-chip" data-v="100">100</button>
+    <button type="button" class="stake-chip" data-v="500">500</button>
+    <input type="number" id="customStake" class="custom-stake-input" placeholder="Other" min="2" max="10000">
+  </div>
 
   <div class="caller">
     <div class="ball idle" id="ball"><div class="letter" id="ballLetter">–</div><div class="num" id="ballNum">?</div></div>
@@ -108,7 +165,7 @@
 <div class="overlay win" id="overlay">
   <h2>🎉 BINGO!</h2>
   <p id="winDetail"></p>
-  <button class="btn" id="playAgain" style="max-width:260px" data-i18n="newGame"></button>
+  <button class="btn" id="playAgain" style="max-width:280px" data-i18n="newGame"></button>
 </div>
 
 <div class="game-pause-overlay" id="pauseOverlay" hidden>
@@ -119,6 +176,7 @@
 <script src="app.js"></script>
 <script src="i18n.js"></script>
 <script src="theme.js"></script>
+<script src="wallet-ui.js"></script>
 <script>
 const LETTERS = ['B','I','N','G','O'];
 const COLORS = { B:'#e74c3c', I:'#f39c12', N:'#27ae60', G:'#2980b9', O:'#8e44ad' };
@@ -132,9 +190,41 @@ let cards = [], marks = [], cardCount = 2, active = 0;
 let called = [], pool = [], gameOver = false;
 let autoTimer = null, startTime = null, timerInt = null, wins = 0;
 let soundOn = true, autoDaub = true, voiceOn = true;
+let userBalance = 0;
 
 const $ = id => document.getElementById(id);
 const grid = $('grid'), historyEl = $('history');
+
+async function syncBalance() {
+  const me = await bbMe();
+  if (me && me.user) {
+    userBalance = me.user.balance || 0;
+    $('balTag').textContent = '💰 ' + userBalance.toLocaleString() + ' ETB';
+  }
+}
+syncBalance();
+
+function getActiveStake() {
+  const custom = parseInt($('customStake').value, 10);
+  if (!isNaN(custom) && custom >= 2) return custom;
+  const activeBtn = document.querySelector('.stake-chip.active');
+  return activeBtn ? parseInt(activeBtn.dataset.v, 10) || 2 : 2;
+}
+
+document.querySelectorAll('.stake-chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (startTime && !gameOver) return;
+    document.querySelectorAll('.stake-chip').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    $('customStake').value = '';
+  });
+});
+$('customStake').addEventListener('input', () => {
+  if (startTime && !gameOver) return;
+  if ($('customStake').value) {
+    document.querySelectorAll('.stake-chip').forEach(b => b.classList.remove('active'));
+  }
+});
 
 /* ---------- Audio ---------- */
 let actx = null;
@@ -182,6 +272,18 @@ function buildCard() {
 }
 
 function newGame() {
+  const stake = getActiveStake();
+  if (userBalance < stake) {
+    $('msg').textContent = '⚠️ በቂ ሂሳብ የለዎትም — እባክዎ Wallet ውስጥ ገብተው ዲፖዚት ያድርጉ።';
+    return;
+  }
+  userBalance -= stake;
+  $('balTag').textContent = '💰 ' + userBalance.toLocaleString() + ' ETB';
+  fetch('/api/wallet-pay', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: bbToken(), code: 'BINGO_STAKE', playerId: 'BINGO_' + stake })
+  }).catch(() => {});
+
   cards = []; marks = []; active = 0;
   called = []; pool = shuffle(range(1, 75)); gameOver = false;
   for (let i = 0; i < cardCount; i++) { cards.push(buildCard()); marks.push(new Set([12])); }
@@ -268,15 +370,26 @@ function onWin(res) {
   render();
   stopAuto(); stopTimer();
   wins++; $('statWins').textContent = wins;
+  
+  const stake = getActiveStake();
+  const prize = stake * 3;
+  userBalance += prize;
+  $('balTag').textContent = '💰 ' + userBalance.toLocaleString() + ' ETB';
+  fetch('/api/wallet-pay', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: bbToken(), code: 'BINGO_WIN', playerId: 'BINGO_WIN_' + prize })
+  }).catch(() => {});
+
   document.querySelectorAll('.cell').forEach(el => {
     if (res.cells.includes(+el.dataset.id)) el.classList.add('win');
   });
   const secs = Math.round((Date.now() - startTime) / 1000);
   const names = { line: t('winLine'), two: t('winTwo'), corners: t('winCorners'), diamond: t('winDiamond'), x: t('winX'), full: t('winFull') };
-  $('winDetail').textContent = names[$('pattern').value] +
+  $('winDetail').textContent = names[$('pattern').value] + ' (+ ' + prize + ' ETB Win!)' +
     (cards.length > 1 ? t('onCard') + (res.i + 1) : '') +
     ' · ' + called.length + t('callsWord') + Math.floor(secs / 60) + 'm ' + (secs % 60) + 's';
   setTimeout(() => { $('overlay').classList.add('show'); sfxWin(); confetti(); }, 450);
+  syncBalance();
 }
 
 /* ---------- calling ---------- */
