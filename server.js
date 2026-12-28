@@ -129,6 +129,20 @@ async function loadRemoteData() {
 try { fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true }); } catch (e) {}
 loadData();
 function normalizeRef(r) { return String(r || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 32); }
+function normalizePhone(raw) {
+  let d = String(raw || '').replace(/[^\d]/g, '');
+  if (d.startsWith('251') && d.length === 12) d = '0' + d.slice(3);
+  else if (d.length === 9) d = '0' + d;
+  return d;
+}
+function findUserByPhone(raw) {
+  const norm = normalizePhone(raw);
+  const cands = [norm, String(raw || '').replace(/\s+/g, '')];
+  const local9 = norm.startsWith('0') ? norm.slice(1) : norm;
+  if (/^\d{9}$/.test(local9)) cands.push('251' + local9, '+251' + local9, local9);
+  for (const c of cands) { const u = usersByPhone.get(c); if (u) return u; }
+  return null;
+}
 function parsePaymentText(text) {
   const t = String(text || '');
   const lines = t.split(/\r?\n/);
@@ -706,7 +720,7 @@ async function apiGet(u, res) {
     return send(res, 200, { deposits: list, withdrawals: wList });
   }
   if (u.pathname === '/api/healthz') {
-    return send(res, 200, { ok: true, version: 'v68', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
+    return send(res, 200, { ok: true, version: 'v69', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
   }
   if (u.pathname === '/api/lobby') {
     const list = [...rooms.values()]
@@ -758,23 +772,24 @@ async function apiPost(u, req, res) {
 
   if (p === '/api/signup') {
     const name = (body.name || '').trim().slice(0, 30);
-    const phone = (body.phone || '').replace(/\s+/g, '');
+    const phone = normalizePhone(body.phone);
     const pin = String(body.pin || '');
     if (!name || phone.length < 9) return send(res, 400, { error: 'bad-input' });
     if (!/^\d{4,6}$/.test(pin)) return send(res, 400, { error: 'bad-pin' });
-    if (usersByPhone.has(phone)) return send(res, 400, { error: 'phone-exists' });
+    if (findUserByPhone(phone)) return send(res, 400, { error: 'phone-exists' });
     const salt = crypto.randomBytes(16).toString('hex');
     const user = { id: key().slice(0, 10), name, phone, salt, pinHash: hashPin(pin, salt), balance: 0, ledger: [], createdAt: Date.now(), token: key() + key() };
     usersByPhone.set(phone, user); saveData();
     return send(res, 200, { token: user.token, user: publicUser(user) });
   }
   if (p === '/api/login') {
-    const phone = (body.phone || '').replace(/\s+/g, '');
-    const user = usersByPhone.get(phone);
+    const user = findUserByPhone(body.phone);
     if (!user) return send(res, 401, { error: 'bad-login' });
     const a = Buffer.from(hashPin(body.pin || '', user.salt), 'hex');
     const b = Buffer.from(user.pinHash, 'hex');
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return send(res, 401, { error: 'bad-login' });
+    const canonical = normalizePhone(user.phone);
+    if (canonical && canonical !== user.phone) { usersByPhone.delete(user.phone); user.phone = canonical; usersByPhone.set(user.phone, user); saveData(); }
     return send(res, 200, { token: user.token, user: publicUser(user) });
   }
   if (p === '/api/deposit-request') {

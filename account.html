@@ -75,21 +75,35 @@
   $('tabLogin').addEventListener('click', () => show('login'));
   show(new URLSearchParams(location.search).get('mode') === 'login' ? 'login' : 'signup');
 
+  function errText(code) {
+    if (code === 'phone-exists') return 'ይህ ስልክ ቀድሞ ተመዝግቧል — Log In ይጫኑ / Phone already registered — tap Log In.';
+    if (code === 'bad-pin') return 'PIN ከ4 እስከ 6 ቁጥር መሆን አለበት / PIN must be 4 to 6 digits.';
+    if (code === 'bad-input') return 'ስልክ ቁጥሩን ያረጋግጡ (ቢያንስ 9 ቁጥር) / Check phone number (at least 9 digits).';
+    if (code === 'bad-login') return 'የስልክ ቁጥር ወይም PIN የተሳሳተ ነው / Wrong phone number or PIN.';
+    if (code === 'network') return 'መስመር የለም — ኢንተርኔት ይፈትሹና እንደገና ይሞክሩ / No connection — check internet and try again.';
+    return t('errGeneric');
+  }
   async function post(path, body) {
-    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    return { ok: r.ok, data: await r.json() };
+    try {
+      const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      return { ok: r.ok, data: await r.json().catch(() => ({})) };
+    } catch (e) { return { ok: false, data: { error: 'network' } }; }
   }
   $('signupBtn').addEventListener('click', async () => {
     $('suErr').textContent = '';
+    const btn = $('signupBtn'); const oldTxt = btn.textContent;
+    btn.disabled = true; btn.textContent = '...';
     const { ok, data } = await post('/api/signup', { name: $('suName').value.trim(), phone: $('suPhone').value.trim(), pin: $('suPin').value.trim() });
-    if (!ok) { $('suErr').textContent = data.error === 'phone-exists' ? 'ይህ ስልክ ቀድሞ ተመዝግቧል — Log In ይጫኑ / Phone already registered — tap Log In.' : t('errGeneric'); return; }
+    if (!ok) { $('suErr').textContent = errText(data.error); btn.disabled = false; btn.textContent = oldTxt; return; }
     bbSaveUser(data.token, data.user);
     location.href = 'wallet.html';
   });
   $('loginBtn').addEventListener('click', async () => {
     $('liErr').textContent = '';
+    const btn = $('loginBtn'); const oldTxt = btn.textContent;
+    btn.disabled = true; btn.textContent = '...';
     const { ok, data } = await post('/api/login', { phone: $('liPhone').value.trim(), pin: $('liPin').value.trim() });
-    if (!ok) { $('liErr').textContent = t('errGeneric'); return; }
+    if (!ok) { $('liErr').textContent = errText(data.error); btn.disabled = false; btn.textContent = oldTxt; return; }
     bbSaveUser(data.token, data.user);
     location.href = 'wallet.html';
   });
