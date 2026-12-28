@@ -1,7 +1,7 @@
 {
-  "name": "ሰባ ደረጃ ጌም ዞን",
-  "short_name": "ሰባ ደረጃ",
-  "description": "Bingo, Blocks, Snake, ዳማ, Pool, Billiards, Keno & Aviator — play solo, host games, win real prizes with one wallet.",
+  "name": "Seba Dereja Game Zone",
+  "short_name": "Seba Dereja",
+  "description": "Seba Dereja Game Zone — Bingo, Blocks, Snake, ዳማ, Pool, Billiards, Keno & Aviator — play solo, host games, win real prizes with one wallet.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
