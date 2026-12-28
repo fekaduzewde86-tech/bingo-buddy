@@ -13,13 +13,23 @@ function bbLogout() {
 async function bbMe() {
   const token = bbToken();
   if (!token) return null;
-  try {
-    const r = await fetch('/api/me?token=' + encodeURIComponent(token));
-    if (!r.ok) return null;
-    const d = await r.json();
-    bbSaveUser(null, d.user);
-    return d;
-  } catch (e) { return null; }
+  for (let i = 0; i < 3; i++) {
+    try {
+      const r = await fetch('/api/me?token=' + encodeURIComponent(token));
+      if (r.status === 401) {
+        localStorage.removeItem('bb-token');
+        localStorage.removeItem('bb-user');
+        return null;
+      }
+      if (r.ok) {
+        const d = await r.json();
+        bbSaveUser(null, d.user);
+        return d;
+      }
+    } catch (e) {}
+    if (i < 2) await new Promise(res => setTimeout(res, 2000));
+  }
+  return null;
 }
 function bbEsc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
@@ -43,12 +53,11 @@ function renderAccountBar(el) {
   }
 }
 async function refreshAccountBar(el) {
-  renderAccountBar(el);           // instant from cache
-  const me = await bbMe();        // then refresh balance from server
+  renderAccountBar(el);
+  const me = await bbMe();
   if (me) renderAccountBar(el);
 }
 
-/* "Pay with Balance" button inside a room pay panel */
 function bbWalletPay(btnId, getIds, done) {
   const b = document.getElementById(btnId);
   if (!b) return;
@@ -75,7 +84,6 @@ function bbWalletPay(btnId, getIds, done) {
   });
 }
 
-/* ---- receipt screenshot OCR (browser Tesseract, loaded on demand) ---- */
 let __bbTessPromise = null;
 function bbLoadTesseract() {
   if (window.Tesseract) return Promise.resolve();
@@ -91,19 +99,43 @@ function bbLoadTesseract() {
 }
 function bbParseReceiptText(t) {
   t = String(t || '');
-  let amount = null;
-  let m = t.match(/(?:ETB|birr|br\.?)\s*([0-9][0-9,]*\.?[0-9]*)/i) || t.match(/([0-9][0-9,]*\.?[0-9]*)\s*(?:ETB|birr|br\.?)/i);
-  if (m) amount = Math.floor(parseFloat(m[1].replace(/,/g, '')));
+  const lines = t.split(/\r?\n/);
+  const cleanLines = lines.filter(ln => !/(?:balance|avail(?:able)?|fee|charge|vat|tax|commission|ቀሪ|ክፍያ)/i.test(ln)).join('\n');
+  function findAmount(str) {
+    const m = str.match(/(?:ETB|birr|br\.?)[ \t]*[:\-]?[ \t]*([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i)
+           || str.match(/[\-\+]?[ \t]*([0-9][0-9,]*(?:\.[0-9]{1,2})?)[ \t]*\(?(?:ETB|birr|br\.?)\)?/i);
+    if (m) {
+      const v = Math.floor(parseFloat(m[1].replace(/,/g, '')));
+      if (v >= 5 && v <= 500000) return v;
+    }
+    return null;
+  }
+  let amount = findAmount(cleanLines) || findAmount(t);
   if (!amount) {
-    const nums = t.match(/[0-9][0-9,]*\.?[0-9]*/g) || [];
-    for (const n of nums) { const d = n.replace(/[^0-9]/g, ''); const v = parseFloat(n.replace(/,/g, '')); if (v >= 5 && d.length <= 8) { amount = Math.floor(v); break; } }
+    const nums = (cleanLines || t).match(/[0-9][0-9,]*(?:\.[0-9]{1,2})?/g) || [];
+    for (const n of nums) {
+      const d = n.replace(/[^0-9]/g, '');
+      const v = parseFloat(n.replace(/,/g, ''));
+      if (v >= 5 && v <= 500000 && d.length <= 6) { amount = Math.floor(v); break; }
+    }
   }
   let ref = null;
-  const rm = t.match(/ref(?:erence)?(?:\s*(?:no\.?|number|code))?\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9\-]{5,})/i);
-  if (rm) ref = rm[1].toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const rm = t.match(/(?:ref(?:erence)?|trans(?:action)?[ \t]*(?:no\.?|number|id|code)|txn[ \t]*(?:id|no\.?)|receipt[ \t]*(?:no\.?|number)|invoice[ \t]*(?:no\.?|number))[ \t]*(?:is|:|#)?[ \t]*([A-Za-z0-9][A-Za-z0-9\-]{5,24})/i);
+  if (rm) {
+    const cand = rm[1].toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (cand.length >= 6 && !/^(?:09\d{8}|251\d{9}|1000\d{9})$/.test(cand) && /\d/.test(cand)) ref = cand;
+  }
   if (!ref) {
-    const toks = t.toUpperCase().match(/[A-Z0-9\-]{8,}/g) || [];
-    for (const tok of toks) { const clean = tok.replace(/[^A-Z0-9]/g, ''); if (/^\d{9,12}$/.test(clean)) continue; if (clean.length >= 8) { ref = clean; break; } }
+    const toks = t.toUpperCase().match(/\b[A-Z0-9][A-Z0-9\-]{6,24}\b/g) || [];
+    for (const tok of toks) {
+      const clean = tok.replace(/[^A-Z0-9]/g, '');
+      if (clean.length < 7) continue;
+      if (/^\d+$/.test(clean)) continue;
+      if (!/[A-Z]/.test(clean) || !/\d/.test(clean)) continue;
+      if (/^(?:ETB|BIRR|BR|202\d)/.test(clean) && clean.length < 9) continue;
+      ref = clean;
+      break;
+    }
   }
   return { amount, ref };
 }
@@ -117,13 +149,13 @@ function bbFileToDataURL(file) {
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.onload = () => {
-      const sc = Math.min(1, 900 / Math.max(img.width, img.height));
+      const sc = Math.min(1, 800 / Math.max(img.width, img.height));
       const cv = document.createElement('canvas');
       cv.width = Math.max(1, Math.round(img.width * sc));
       cv.height = Math.max(1, Math.round(img.height * sc));
       cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
       URL.revokeObjectURL(url);
-      res(cv.toDataURL('image/jpeg', 0.72));
+      res(cv.toDataURL('image/jpeg', 0.65));
     };
     img.onerror = rej;
     img.src = url;
@@ -137,22 +169,26 @@ function bbBindReceipt(inputId, opts) {
     if (!file) return;
     const msg = opts.msgEl ? document.getElementById(opts.msgEl) : null;
     try {
-      if (msg) msg.textContent = '📖 Reading receipt...';
+      const dataUrl = await bbFileToDataURL(file);
+      if (opts.imgKey) window[opts.imgKey] = dataUrl;
+      if (opts.previewEl) {
+        const pe = document.getElementById(opts.previewEl);
+        if (pe) { pe.src = dataUrl; pe.hidden = false; }
+      }
+      if (msg) msg.textContent = '📖 ስክሪንሾቱን እያነበበ ነው...';
       const text = await bbOcrFile(file);
       const parsed = bbParseReceiptText(text);
       if (opts.amountEl && parsed.amount) document.getElementById(opts.amountEl).value = parsed.amount;
       if (opts.refEl && parsed.ref) document.getElementById(opts.refEl).value = parsed.ref;
-      if (opts.imgKey) window[opts.imgKey] = await bbFileToDataURL(file);
       if (opts.ocrKey) window[opts.ocrKey] = text.slice(0, 3000);
       if (opts.textEl) { const te = document.getElementById(opts.textEl); if (te) { te.textContent = text.slice(0, 600); te.hidden = false; } }
-      if (msg) msg.textContent = (parsed.amount || parsed.ref) ? '✅ Receipt read — check amount/code, then submit.' : '⚠️ Could not read amount/code — type them manually.';
+      if (msg) msg.textContent = (parsed.amount || parsed.ref) ? '✅ ስክሪንሾቱ ተነቧል — መጠኑንና ኮዱን አረጋግጠው Deposit ይንኩ።' : '⚠️ ቁጥሩን ማንበብ አልተቻለም — እባክዎ መጠኑንና ኮዱን በእጅ ይጻፉ።';
     } catch (e) {
-      if (msg) msg.textContent = '⚠️ Receipt reading failed — type amount/code manually.';
+      if (msg) msg.textContent = '⚠️ ስክሪንሾቱን ማንበብ አልተቻለም — መጠኑንና ኮዱን በእጅ ይጻፉ።';
     }
   });
 }
 
-/* ---- tap-to-copy Telebirr / CBE payment numbers (v49) ---- */
 function bbParsePayNumbers(text) {
   return String(text || '').replace(/[^0-9 ]/g, ' ').split(/\s+/).filter(x => /^\d{9,}$/.test(x));
 }
