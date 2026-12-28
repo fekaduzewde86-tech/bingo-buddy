@@ -10,150 +10,147 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="theme-color" content="#141e30">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  body, html { margin: 0; padding: 0; overflow-x: hidden; height: 100vh; }
+  .app { max-width: 480px; margin: 0 auto; padding: 4px 8px; height: 100vh; display: flex; flex-direction: column; justify-content: space-between; }
+  
+  .compact-hero { text-align: center; margin-bottom: 2px; }
+  .compact-hero .logo { font-size: 20px; font-weight: 900; color: var(--accent); }
+  .compact-hero .tagline { font-size: 10px; opacity: 0.8; margin: 0; }
+  
+  /* Single Page 3x3 Grid for 9 Games */
+  .games-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin: 2px 0;
+  }
+  .game-card {
+    background: var(--panel-bg);
+    border: 1px solid var(--panel-border);
+    border-radius: 10px;
+    padding: 6px 2px;
+    text-align: center;
+    text-decoration: none;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.1s;
+  }
+  .game-card:active { transform: scale(0.95); background: rgba(255,255,255,0.08); }
+  .game-icon { font-size: 20px; margin-bottom: 1px; }
+  .game-name { font-size: 11px; font-weight: 900; line-height: 1.1; }
+  .game-sub { font-size: 9px; color: var(--accent); font-weight: 700; margin-top: 1px; }
+</style>
 </head>
 <body class="home" data-theme="midnight">
 <div class="app">
-  <div class="topbar">
-    <div class="spacer"></div>
-    <div class="controls">
-      <select id="themeSel" class="mini-select">
-        <option value="midnight" data-i18n="thMidnight"></option>
-        <option value="gold" data-i18n="thGold"></option>
-        <option value="ethiopia" data-i18n="thEthiopia"></option>
+  <!-- Top Bar & Account Bar -->
+  <div>
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
+      <div id="accountBar" style="display:flex; align-items:center; gap:4px; font-size:11px;">
+        <span class="hint">👤 Loading...</span>
+      </div>
+      <select id="themeSel" class="mini-select" style="font-size:10px; padding:2px;">
+        <option value="midnight">Midnight</option>
+        <option value="gold">Gold</option>
+        <option value="ethiopia">Ethiopia</option>
       </select>
-      <button id="langBtn" class="mini-btn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+
+    <div class="compact-hero">
+      <div class="logo">ሰባ <span>ደረጃ</span> <span style="font-size:12px; opacity:0.9;">ZONE</span></div>
+      <p class="tagline">ዝቅተኛ ውርርድ 2 ብር · Min 2 Birr Stake</p>
     </div>
   </div>
 
-  <div class="panel-box" id="accountBar" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;">
-    <span class="hint">👤</span>
+  <!-- GAMES GRID (3x3 Single Page Fit) -->
+  <div class="panel-box" style="padding:6px; margin:0;">
+    <div style="font-size:11px; font-weight:900; color:var(--accent); margin-bottom:3px; text-align:center;">🎮 ጌሞች (Min 2 Birr)</div>
+    
+    <div class="games-grid">
+      <!-- 1. Bingo -->
+      <a class="game-card" href="solo.html">
+        <div class="game-icon">🎯</div>
+        <div class="game-name">Bingo</div>
+        <div class="game-sub">2 Br+</div>
+      </a>
+      
+      <!-- 2. Block Puzzle -->
+      <a class="game-card" href="block-solo.html">
+        <div class="game-icon">🧱</div>
+        <div class="game-name">Block</div>
+        <div class="game-sub">2 Br+</div>
+      </a>
+
+      <!-- 3. Snake -->
+      <a class="game-card" href="snake-solo.html">
+        <div class="game-icon">🐍</div>
+        <div class="game-name">Snake</div>
+        <div class="game-sub">2 Br+</div>
+      </a>
+
+      <!-- 4. Checkers -->
+      <a class="game-card" href="checkers-solo.html">
+        <div class="game-icon">♟</div>
+        <div class="game-name">Checkers</div>
+        <div class="game-sub">2 Br+</div>
+      </a>
+
+      <!-- 5. Pool 8-Ball -->
+      <a class="game-card" href="pool-solo.html">
+        <div class="game-icon">🎱</div>
+        <div class="game-name">Pool 8</div>
+        <div class="game-sub">2 Br+</div>
+      </a>
+
+      <!-- 6. Carambola Billiards -->
+      <a class="game-card" href="billiards-solo.html">
+        <div class="game-icon">🔴</div>
+        <div class="game-name">Billiards</div>
+        <div class="game-sub">2 Br+</div>
+      </a>
+
+      <!-- 7. Keno 40 -->
+      <a class="game-card" href="keno-solo.html?type=keno40">
+        <div class="game-icon">🟡</div>
+        <div class="game-name">Keno 40</div>
+        <div class="game-sub">2 Br+</div>
+      </a>
+
+      <!-- 8. Keno 80 -->
+      <a class="game-card" href="keno-solo.html?type=keno80">
+        <div class="game-icon">🔵</div>
+        <div class="game-name">Keno 80</div>
+        <div class="game-sub">2 Br+</div>
+      </a>
+
+      <!-- 9. Aviator -->
+      <a class="game-card" href="aviator-solo.html" style="background:rgba(225,29,72,0.1); border-color:rgba(225,29,72,0.3);">
+        <div class="game-icon">✈️</div>
+        <div class="game-name" style="color:#e11d48;">Aviator</div>
+        <div class="game-sub">2 Br+</div>
+      </a>
+    </div>
   </div>
 
-  <div class="hero">
-    <div class="logo">ሰባ <span>ደረጃ</span></div>
-    <div style="font-weight:900;letter-spacing:6px;font-size:13px;opacity:.85;margin-top:1px;">GAME ZONE</div>
-    <p class="tagline" data-i18n="tagline"></p>
+  <!-- Bottom Bar -->
+  <div style="display:flex; gap:6px; margin-bottom:4px;">
+    <button class="menu-btn" id="howtoBtn" style="padding:6px; font-size:11px; flex:1;">📖 ሩልስ (Rules)</button>
+    <a href="wallet.html" class="menu-btn" style="padding:6px; font-size:11px; flex:1; text-align:center; text-decoration:none; display:flex; align-items:center; justify-content:center;">💰 My Wallet</a>
   </div>
-
-  <div class="panel-box">
-    <h3 data-i18n="gamesTitle">🎮 Choose your game</h3>
-
-    <!-- 1. ቢንጎ -->
-    <p style="font-weight:900;font-size:18px;margin:8px 0 6px;">🎯 ቢንጎ · Bingo</p>
-    <div class="mode-row">
-      <a class="btn" href="solo.html" data-i18n="playSolo" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="host.html" data-i18n="hostShort" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="join.html" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
-    </div>
-
-    <!-- 2. ብሎክ ቴትሪስ (ብሎክ ፕላስ ቱ) -->
-    <p style="font-weight:900;font-size:18px;margin:14px 0 6px;" data-i18n="fallingGame">🧱 Block Falling</p>
-    <div class="mode-row">
-      <a class="btn" href="block-solo.html" data-i18n="playFree" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="block-host.html" data-i18n="hostShort" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="block-join.html" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
-    </div>
-
-    <!-- 3. እባብ -->
-    <p style="font-weight:900;font-size:18px;margin:14px 0 6px;" data-i18n="snakeGame">🐍 Snake</p>
-    <div class="mode-row">
-      <a class="btn" href="snake-solo.html" data-i18n="playFree" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="snake-host.html" data-i18n="hostShort" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="snake-join.html" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
-    </div>
-
-    <!-- 4. ዳማ -->
-    <p style="font-weight:900;font-size:18px;margin:14px 0 6px;" data-i18n="checkersGame">♟ ዳማ · Checkers</p>
-    <div class="mode-row">
-      <a class="btn" href="checkers-solo.html" data-i18n="playFree" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="checkers-host.html" data-i18n="hostShort" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="checkers-join.html" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
-    </div>
-
-    <!-- 5. ፑል 8-ቦል -->
-    <p style="font-weight:900;font-size:18px;margin:14px 0 6px;" data-i18n="poolGame">🎱 Pool · 8-Ball</p>
-    <div class="mode-row">
-      <a class="btn" href="pool-solo.html" data-i18n="playFree" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="pool-host.html" data-i18n="hostShort" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="pool-join.html" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
-    </div>
-
-    <!-- 6. ካራምቦላ -->
-    <p style="font-weight:900;font-size:18px;margin:14px 0 6px;" data-i18n="billiardsGame">🎱 Billiards</p>
-    <div class="mode-row">
-      <a class="btn" href="billiards-solo.html" data-i18n="playFree" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="billiards-host.html" data-i18n="hostShort" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="billiards-join.html" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
-    </div>
-
-    <!-- 7. ኬኖ 40 -->
-    <p style="font-weight:900;font-size:18px;margin:14px 0 6px;" data-i18n="keno40Game">🎱 Keno 40</p>
-    <div class="mode-row">
-      <a class="btn" href="keno-solo.html?type=keno40" data-i18n="playFree" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="keno-host.html?type=keno40" data-i18n="hostShort" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="keno-join.html?type=keno40" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
-    </div>
-
-    <!-- 8. ኬኖ 80 -->
-    <p style="font-weight:900;font-size:18px;margin:14px 0 6px;" data-i18n="keno80Game">🎱 Keno 80</p>
-    <div class="mode-row">
-      <a class="btn" href="keno-solo.html?type=keno80" data-i18n="playFree" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="keno-host.html?type=keno80" data-i18n="hostShort" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="keno-join.html?type=keno80" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
-    </div>
-
-    <!-- 9. አቬተር -->
-    <p style="font-weight:900;font-size:18px;margin:14px 0 6px;" data-i18n="aviatorGame">✈️ Aviator</p>
-    <div class="mode-row">
-      <a class="btn" href="aviator-solo.html" data-i18n="playFree" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="aviator-host.html" data-i18n="hostShort" style="text-decoration:none;text-align:center;"></a>
-      <a class="btn off" href="aviator-join.html" data-i18n="joinShort" style="text-decoration:none;text-align:center;"></a>
-    </div>
-
-    <p class="hint" style="margin-top:8px;" data-i18n="fineprint"></p>
-  </div>
-
-  <div class="menu">
-    <button class="menu-btn" id="installBtn" data-i18n="installApp"></button>
-    <button class="menu-btn" id="howtoBtn" data-i18n="howToPlay"></button>
-  </div>
-
-  <p class="hint" id="installHelp" hidden></p>
-  <p class="fineprint" data-i18n="fineprint"></p>
-
-  <div class="qrbox">
-    <img id="appQr" class="qr" src="qr-join.png" alt="QR code - scan to open">
-    <p class="hint" data-i18n="scanToOpen"></p>
-  </div>
-
 </div>
 
 <div class="overlay" id="howtoOverlay">
-  <h2 data-i18n="howtoTitle"></h2>
-  <div class="howto-body">
-    <p data-i18n="howto1"></p>
-    <p data-i18n="howto2"></p>
-    <p data-i18n="howto3"></p>
-    <p data-i18n="howto4"></p>
-    <p data-i18n="howto5"></p>
-    <p data-i18n="howto6"></p>
-    <p>🧱 <b>Block Falling</b> — slide ◀ ▶, rotate ⟳, drop ⬇. Goal: 50 lines.</p>
-    <p>🐍 <b>Snake</b> — swipe or ◀▲▼▶ buttons. Eat foods, grow longer. Goal: 25 foods.</p>
-    <p>♟ <b>ዳማ (Checkers)</b> — 1v1. Tap a red piece, tap a green dot to move; jump over black to capture. Capture all pieces (or block every move) to win.</p>
-    <p>🎱 <b>Pool 8-Ball</b> — 1v1. Drag to aim, set power, Shoot. Pocket your group (solids or stripes), then the 8-ball last to win.</p>
-    <p>🎱 <b>Billiards</b> — 1v1. Make all 3 balls touch in one shot (any order) for 1 point. First to the goal points wins.</p>
-    <p>🎱 <b>Keno 40 / 80</b> — pick numbers, host draws. More matches = bigger share of the prize pool.</p>
-    <p>✈️ <b>Aviator</b> — plane takes off, multiplier rises. Cash out before it crashes!</p>
-    <p data-i18n="blockRules"></p>
+  <h2>📖 የጌም ዞን ደንብ</h2>
+  <div class="howto-body" style="font-size:13px;">
+    <p>💰 <b>ውርርድ (Min Stake):</b> ሁሉም ጨዋታዎች ከ <b>2 ብር</b> ጀምሮ ይጫወታሉ።</p>
+    <p>🎁 <b>ቦነስ:</b> የመጀመሪያ ዲፖዚት 50% ቦነስ አለው (ዲፖዚት + ቦነስ × 2 ሲጫወቱ ማውጣት ይከፈታል)።</p>
+    <p>💸 <b>ማውጣት (Withdraw):</b> ዝቅተኛው የማውጣት መጠን 100 Birr ነው።</p>
   </div>
-  <button class="btn" id="howtoClose" style="max-width:260px">✕</button>
-</div>
-
-<div class="overlay" id="installOverlay">
-  <h2 data-i18n="installTitle">📲 Install ሰባ ደረጃ ጌም ዞን</h2>
-  <div class="howto-body" id="installSteps"></div>
-  <button class="btn" id="installClose" style="max-width:260px">✕</button>
+  <button class="btn" id="howtoClose" style="max-width:200px; padding:8px;">✕  ዝጋ</button>
 </div>
 
 <script src="app.js"></script>
@@ -163,8 +160,6 @@
 <script>
   initI18n();
   initTheme();
-  wireInstall();
-  wireQr('appQr', 'local:qr-join.png', 220);
   refreshAccountBar(document.getElementById('accountBar'));
   const ov = document.getElementById('howtoOverlay');
   document.getElementById('howtoBtn').addEventListener('click', () => ov.classList.add('show'));
