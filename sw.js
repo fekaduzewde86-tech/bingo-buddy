@@ -1,5 +1,5 @@
 /* ሰባ ደረጃ ጌም ዞን service worker — caches the app shell so it installs and loads fast */
-const CACHE = 'bingo-buddy-v56';
+const CACHE = 'bingo-buddy-v58';
 const ASSETS = [
   '/', '/index.html', '/solo.html', '/host.html', '/join.html', '/play.html',
   '/style.css', '/app.js', '/i18n.js', '/theme.js',
@@ -18,9 +18,7 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
-  // never intercept API calls or non-GET — payments and rooms must be live
   if (e.request.method !== 'GET' || u.pathname.startsWith('/api/')) return;
-  // pages: network-first so design updates appear immediately (cache only as offline fallback)
   if (e.request.mode === 'navigate') {
     e.respondWith(
       fetch(e.request).then(res => {
@@ -30,7 +28,6 @@ self.addEventListener('fetch', e => {
     );
     return;
   }
-  // code files: network-first (revalidate) so JS/CSS updates reach phones immediately, cache only as offline fallback
   if (u.pathname.endsWith('.js') || u.pathname.endsWith('.css')) {
     e.respondWith(
       fetch(e.request, { cache: 'no-cache' }).then(res => {
