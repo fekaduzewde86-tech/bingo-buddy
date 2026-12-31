@@ -162,6 +162,27 @@ function bbFileToDataURL(file) {
     img.src = url;
   });
 }
+function bbImagePhash(dataUrl) {
+  return new Promise(function (resolve) {
+    try {
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const c = document.createElement('canvas'); c.width = 16; c.height = 16;
+          const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, 16, 16);
+          const px = ctx.getImageData(0, 0, 16, 16).data; const lum = [];
+          let sum = 0;
+          for (let i = 0; i < 256; i++) { const v = 0.299 * px[i * 4] + 0.587 * px[i * 4 + 1] + 0.114 * px[i * 4 + 2]; lum.push(v); sum += v; }
+          const avg = sum / 256; let hex = '';
+          for (let i = 0; i < 256; i += 4) { let nib = 0; for (let j = 0; j < 4; j++) nib = (nib << 1) | (lum[i + j] >= avg ? 1 : 0); hex += nib.toString(16); }
+          resolve(hex);
+        } catch (e) { resolve(''); }
+      };
+      img.onerror = function () { resolve(''); };
+      img.src = dataUrl;
+    } catch (e) { resolve(''); }
+  });
+}
 function bbBindReceipt(inputId, opts) {
   const inp = document.getElementById(inputId);
   if (!inp) return;
@@ -172,6 +193,7 @@ function bbBindReceipt(inputId, opts) {
     try {
       const dataUrl = await bbFileToDataURL(file);
       if (opts.imgKey) window[opts.imgKey] = dataUrl;
+      if (opts.phashKey) window[opts.phashKey] = await bbImagePhash(dataUrl);
       if (opts.previewEl) {
         const pe = document.getElementById(opts.previewEl);
         if (pe) { pe.src = dataUrl; pe.hidden = false; }

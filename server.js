@@ -209,7 +209,7 @@ function creditDeposit(dep, via, ref) {
 }
 function withdrawStatus(u) {
   const ledger = (u && u.ledger) || [];
-  const played = ledger.filter(l => l.type === 'entry').reduce((s, l) => s + Math.abs(l.amount || 0), 0);
+  const played = ledger.filter(l => l.type === 'entry' || l.type === 'game-stake').reduce((s, l) => s + Math.abs(l.amount || 0), 0);
   let req = u ? (u.wageringRequired || 0) : 0;
   if (!req && u) {
     const totalBonus = ledger.filter(l => l.type === 'deposit-bonus').reduce((s, l) => s + (l.amount || 0), 0);
@@ -720,7 +720,7 @@ async function apiGet(u, res) {
     return send(res, 200, { deposits: list, withdrawals: wList });
   }
   if (u.pathname === '/api/healthz') {
-    return send(res, 200, { ok: true, version: 'v69', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
+    return send(res, 200, { ok: true, version: 'v78', store: USE_GIST ? 'remote-github' : (STORE_URL ? 'remote' : 'file'), dataFile: (STORE_URL || USE_GIST) ? '(external)' : DATA_FILE, users: usersByPhone.size, deposits: deposits.length, withdrawals: withdrawals.length });
   }
   if (u.pathname === '/api/lobby') {
     const list = [...rooms.values()]
@@ -804,12 +804,15 @@ async function apiPost(u, req, res) {
     const sms = String(body.sms || '').slice(0, 3000);
     const smsParsed = sms ? parsePaymentText(sms) : { amount: null, ref: null };
     const imgHash = img ? (() => { let h = 5381; for (let i = 0; i < img.length; i++) h = ((h << 5) + h + img.charCodeAt(i)) | 0; return 'h' + (h >>> 0).toString(36) + '_' + img.length; })() : null;
-    const dep = { id: key().slice(0, 10), userId: user.id, amount, ref: ref || parsed.ref || smsParsed.ref || null, img, ocr, sms: sms || null, imgHash, mismatch: !!((parsed.amount && parsed.amount !== amount) || (smsParsed.amount && smsParsed.amount !== amount)), status: 'pending', createdAt: Date.now() };
+    const imgPhash = (typeof body.phash === 'string' && /^[0-9a-f]{16}$/i.test(body.phash)) ? body.phash.toLowerCase() : null;
+    const dep = { id: key().slice(0, 10), userId: user.id, amount, ref: ref || parsed.ref || smsParsed.ref || null, img, ocr, sms: sms || null, imgHash, imgPhash, mismatch: !!((parsed.amount && parsed.amount !== amount) || (smsParsed.amount && smsParsed.amount !== amount)), status: 'pending', createdAt: Date.now() };
     deposits.push(dep); saveData();
     const AUTO_MAX = 10000;
     if (dep.status === 'pending' && (amount <= AUTO_MAX || img)) {
       const refFree = r => !!r && !usedRefs.has(r) && !deposits.some(d => d.id !== dep.id && d.ref === r);
       const imgUsed = imgHash && deposits.some(d => d.id !== dep.id && d.imgHash === imgHash);
+      const phashClose = (a, b) => { if (!a || !b || a.length !== b.length) return false; let dd = 0; for (let i = 0; i < a.length; i++) { let x = parseInt(a[i], 16) ^ parseInt(b[i], 16); while (x) { dd += x & 1; x >>= 1; } } return dd <= 8; };
+      const phashUsed = imgPhash && deposits.some(d => d.id !== dep.id && phashClose(imgPhash, d.imgPhash));
       const smsDigits = sms.replace(/[^0-9]/g, '');
       const tbShort = PAYMENT.telebirr.slice(-9);
       const cbeTail = PAYMENT.cbe.slice(-4);
@@ -823,7 +826,7 @@ async function apiPost(u, req, res) {
           if (parsed.amount !== amount) dep.amount = Math.min(amount, parsed.amount); // ref matched: credit no more than the receipt amount
           via = 'ocr-auto'; useRef = candidateRef;
         }
-      } else if (img && !imgUsed) {
+      } else if (img && amount <= AUTO_MAX && !imgUsed && !phashUsed) {
         const candidateRef = ref || parsed.ref || smsParsed.ref;
         if (!candidateRef || (refFree(candidateRef) && /\d/.test(candidateRef) && candidateRef.length >= 6)) {
           via = 'screenshot-auto'; useRef = candidateRef || null;
@@ -953,13 +956,21 @@ async function apiPost(u, req, res) {
       } else amt = 2;
     }
     if (!amt || !isFinite(amt)) return send(res, 400, { error: 'bad-amount' });
+    const stakeBase = String(body.code || 'GAME').toUpperCase().replace(/(_STAKE|_WIN)$/, '') || 'GAME';
+    const WIN_RATIO = { KENO: 4000, AVIATOR: 100 };
     if (amt > 0) {
       if (amt < 2) return send(res, 400, { error: 'min-stake-2' });
       if ((user.balance || 0) < amt) return send(res, 400, { error: 'insufficient-funds' });
       user.balance -= amt;
       addLedger(user, 'game-stake', -amt, body.code ? 'Game ' + body.code : 'Game play');
+      user.pendingStakes = user.pendingStakes || {};
+      user.pendingStakes[stakeBase] = { amt, at: Date.now() };
     } else {
       const prize = -amt;
+      const pend = (user.pendingStakes || {})[stakeBase];
+      if (!pend || !pend.amt || (Date.now() - (pend.at || 0)) > 12 * 3600 * 1000) return send(res, 400, { error: 'no-stake', balance: user.balance || 0 });
+      if (prize > pend.amt * (WIN_RATIO[stakeBase] || 3)) return send(res, 400, { error: 'win-too-big', balance: user.balance || 0 });
+      delete user.pendingStakes[stakeBase];
       user.balance = (user.balance || 0) + prize;
       addLedger(user, 'game-win', prize, body.code ? 'Win ' + body.code : 'Game win');
     }
