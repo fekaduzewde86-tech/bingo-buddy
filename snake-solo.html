@@ -28,7 +28,7 @@
     <div id="soloStakeBar"></div>
     <div class="bb-row">
       <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
-      <span class="bb-pill grow">🎯 <span data-i18n="goalWord">Goal</span> 25 · 🐍 Snake</span>
+      <span class="bb-pill grow">🎯 <span data-i18n="goalWord">Goal</span> 35 · 🐍 Snake</span>
       <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
       <button class="bb-pill" id="langBtn" data-i18n="langBtn">አማርኛ</button>
       <button class="bb-iconbtn" id="pauseBtn" style="width:38px;height:38px;">⏸</button>
@@ -38,7 +38,7 @@
       <div class="num"><span class="crown">👑</span><span id="scoreVal">0</span></div>
       <div class="bb-goal">
         <div class="lab"><span data-i18n="goalWord">Goal</span> · Lv.<span id="lvVal">1</span></div>
-        <div class="val" id="goalVal">25</div>
+        <div class="val" id="goalVal">35</div>
       </div>
     </div>
 
@@ -57,7 +57,7 @@
     </div>
     <div class="bb-foot">
       <div><span data-i18n="lengthWord">Length</span> <span id="lenVal">3</span> · Lv.<span id="lvVal2">1</span></div>
-      <div class="bb-next">🍎 ×<span id="leftVal">25</span></div>
+      <div class="bb-next">🍎 ×<span id="leftVal">35</span></div>
     </div>
     <div class="snake-pad">
       <button class="pad-btn" data-dir="left" style="grid-column:1;">◀</button>
@@ -87,7 +87,7 @@
   initI18n(); initTheme();
   const $ = id => document.getElementById(id);
   const fmt = n => (n || 0).toLocaleString('en-US');
-  const GOAL = 25;
+  const GOAL = 35;
   let game = null, paused = false;
 
   function setStats(foods, len) {
@@ -130,7 +130,7 @@
     setStats(0, 3);
     game.start();
   }
-  $('againBtn').addEventListener('click', startPaidSolo);
+  $('againBtn').addEventListener('click', backToGate);
   $('pauseBtn').addEventListener('click', () => setPaused(!paused));
   $('resumeBtn').addEventListener('click', () => setPaused(false));
   $('gearBtn').addEventListener('click', () => {
@@ -142,20 +142,28 @@
 
   /* solo stake betting (min 2 Birr) */
   let soloStake = 0, soloLive = false;
+  function backToGate() {
+    soloLive = false; soloStake = 0;
+    const eo = document.getElementById('endOverlay'); if (eo) eo.classList.remove('show');
+    if (window.bbShowGate) bbShowGate();
+  }
   function settleSolo(won) {
-    if (!soloLive) return;
-    const s = soloStake; soloLive = false; soloStake = 0;
+    const s = soloLive ? soloStake : 0;
+    soloLive = false; soloStake = 0;
     if (won && s > 0) bbSoloWin('SNAKE_WIN', s * 3);
+    if (window.bbShowGate) bbShowGate();
   }
   async function startPaidSolo() {
     const r = await bbSoloStake('SNAKE');
     const m = document.getElementById('soloStakeMsg');
     if (!r.ok) { if (m) m.textContent = r.error === 'insufficient-funds' ? '⚠️ Insufficient — deposit first' : '⚠️ Login first'; return; }
     soloStake = r.amount; soloLive = true;
+    if (window.bbHideGate) bbHideGate();
     if (m) m.textContent = '▶ ' + r.amount + ' ETB';
     startGame();
   }
   window.__bbSoloStart = startPaidSolo;
+  window.__bbSoloStartDemo = function () { soloStake = 0; soloLive = false; if (window.bbHideGate) bbHideGate(); startGame(); };
   async function loadBal() {
     try {
       const u = (typeof bbUser === 'function') ? bbUser() : null;
@@ -185,7 +193,6 @@
   });
 
   loadBal();
-  startGame();
 </script>
 </body>
 </html>

@@ -277,22 +277,38 @@ async function bbSoloWin(code, prize) {
     return { ok: false, error: d.error || 'error' };
   } catch (e) { return { ok: false, error: 'network' }; }
 }
+function bbHideGate() {
+  const h = document.getElementById('soloStakeBar');
+  if (h) h.style.display = 'none';
+  window.__bbGatePassed = true;
+}
+function bbShowGate() {
+  const h = document.getElementById('soloStakeBar');
+  if (h) h.style.display = '';
+  window.__bbGatePassed = false;
+  const m = document.getElementById('soloStakeMsg');
+  if (m) m.textContent = '';
+}
 function bbRenderSoloStakeBar() {
   const host = document.getElementById('soloStakeBar');
   if (!host || host.dataset.done) return;
   host.dataset.done = '1';
   host.innerHTML =
-    '<div class="solo-stake-bar"><span>\u{1F48E} Amount (ETB):</span>' +
+    '<div class="solo-stake-bar solo-gate"><span class="hint">🎮 Play how?</span>' +
+    '<button type="button" class="mini-btn" id="soloDemoBtn" style="background:#1db954;color:#fff;border:none;">▶ Demo (Free)</button>' +
+    '<span>💎 Amount (ETB):</span>' +
     '<input id="soloStakeAmount" type="number" min="2" step="1" value="2" placeholder="Any amount" aria-label="Stake ETB">' +
-    '<button type="button" class="mini-btn" id="soloStakePlay">\u{25B6} Play</button>' +
+    '<button type="button" class="mini-btn" id="soloStakePlay">💰 Start Betting</button>' +
     '<span id="soloStakeMsg" class="hint"></span></div>';
-  host.querySelectorAll('.solo-stake-chip').forEach(function (b) {
-    b.addEventListener('click', function () { const i = document.getElementById('soloStakeAmount'); if (i) i.value = b.dataset.v; });
-  });
   const inp = document.getElementById('soloStakeAmount');
   if (inp) inp.addEventListener('change', function () { bbSoloStakeValue(); });
   const play = document.getElementById('soloStakePlay');
   if (play) play.addEventListener('click', function () { if (window.__bbSoloStart) window.__bbSoloStart(); });
+  const demo = document.getElementById('soloDemoBtn');
+  if (demo) demo.addEventListener('click', function () {
+    if (window.__bbSoloStartDemo) window.__bbSoloStartDemo();
+    else if (window.__bbSoloStart) window.__bbSoloStart();
+  });
 }
 if (typeof document !== 'undefined') {
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bbRenderSoloStakeBar);

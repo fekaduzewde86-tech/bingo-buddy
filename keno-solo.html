@@ -474,8 +474,8 @@
   const DOT_REDS = [41, 43, 60, 64, 72];
 
   const SPECS = {
-    80: { total: 80, pick: 10, draw: 20, weights: { 10: 500, 9: 100, 8: 30, 7: 10, 6: 3, 5: 1, 4: 0.5 } },
-    40: { total: 40, pick: 5, draw: 10, weights: { 5: 100, 4: 12, 3: 2.5, 2: 0.5 } }
+    80: { total: 80, pick: 10, draw: 20, weights: { 10: 4000, 9: 500, 8: 150, 7: 30, 6: 10, 5: 3, 4: 2, 3: 1 } },
+    40: { total: 40, pick: 5, draw: 10, weights: { 5: 100, 4: 20, 3: 5, 2: 1 } }
   };
 
   async function syncBalance() {
@@ -644,10 +644,20 @@
           $('ticketStatus').className = 'status-win';
           $('ticketStatus').textContent = `WON: +${winAmt.toLocaleString()} ETB (${mult}x)`;
 
-          fetch('/api/wallet-pay', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token: bbToken(), code: 'KENO_WIN', playerId: 'KENO_' + winAmt, amount: -winAmt })
-          }).catch(() => {});
+          (async () => {
+            for (let attempt = 0; attempt < 3; attempt++) {
+              try {
+                const rr = await fetch('/api/wallet-pay', {
+                  method: 'POST', headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ token: bbToken(), code: 'KENO_WIN', amount: -winAmt })
+                });
+                const dd = await rr.json().catch(() => ({}));
+                if (rr.ok && dd.ok) break;
+              } catch (e) { /* retry below */ }
+              await new Promise(res => setTimeout(res, 800));
+            }
+            syncBalance();
+          })();
         } else {
           $('ticketStatus').className = 'status-waiting';
           $('ticketStatus').textContent = `${hitCount} Hits · No win`;

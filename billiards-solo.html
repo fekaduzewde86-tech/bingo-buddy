@@ -64,6 +64,12 @@
   </div>
 
   <p class="hint center">💰 <span data-i18n="freePracticeWord">Free practice</span> · <a href="billiards-host.html?mode=solo" data-i18n="paidSoloWord" style="color:var(--accent);font-weight:800;">Paid Solo vs CPU (win 50%) →</a></p>
+  <div class="panel-box">
+    <p style="font-weight:800;">🎱 How to Play · እንዴት እንደሚጫወት</p>
+    <p class="hint" style="margin-top:6px;">🎯 <b>Goal:</b> make your <b>white</b> cue ball touch BOTH other balls (<b>yellow 🟡</b> and <b>red 🔴</b>) in <b>ONE shot</b> — directly or through a cushion — to score <b>1 point</b>. First to <b>5 points</b> wins!</p>
+    <p class="hint" style="margin-top:4px;">👆 <b>Aim:</b> drag on the table to point the cue ball. Pull back further = stronger shot. Then tap <b>🎱 Shoot</b>. You and CPU take turns.</p>
+    <p class="hint" style="margin-top:4px;">ግቡ፡ ነጭ ኳሱ በአንድ ምት ቢጫውን 🟡 እና ቀይውን 🔴 ኳሶች በቀጥታም ሆነ በኩሽን በኩል ይንካና 1 ነጥብ ያገኛል። በመጀመሪያ 5 ነጥብ ያገኘ ያሸንፋል! ለመምራት በጠረጴዛው ላይ ጣትዎን ይጎትቱ፣ ረዘም ብሎ ቢጎትቱ ጠንካራ ምት ነው፣ ከዛ «🎱 ግባ» ይጫኑ።</p>
+  </div>
   <p class="fineprint" data-i18n="fineprint"></p>
 </div>
 
@@ -453,8 +459,8 @@
     $('poolMsg').textContent = t('billiardsRules');
     render();
   }
-  $('againBtn').addEventListener('click', startPaidSolo);
-  $('newBtn').addEventListener('click', startPaidSolo);
+  $('againBtn').addEventListener('click', backToGate);
+  $('newBtn').addEventListener('click', backToGate);
   $('gearBtn').addEventListener('click', () => {
     const sel = $('themeSel');
     const order = ['midnight', 'gold', 'ethiopia'];
@@ -464,20 +470,28 @@
 
   /* solo stake betting (min 2 Birr) */
   let soloStake = 0, soloLive = false;
+  function backToGate() {
+    soloLive = false; soloStake = 0;
+    const eo = document.getElementById('endOverlay'); if (eo) eo.classList.remove('show');
+    if (window.bbShowGate) bbShowGate();
+  }
   function settleSolo(won) {
-    if (!soloLive) return;
-    const s = soloStake; soloLive = false; soloStake = 0;
+    const s = soloLive ? soloStake : 0;
+    soloLive = false; soloStake = 0;
     if (won && s > 0) bbSoloWin('BILLIARDS_WIN', s * 3);
+    if (window.bbShowGate) bbShowGate();
   }
   async function startPaidSolo() {
     const r = await bbSoloStake('BILLIARDS');
     const m = document.getElementById('soloStakeMsg');
     if (!r.ok) { if (m) m.textContent = r.error === 'insufficient-funds' ? '⚠️ Insufficient — deposit first' : '⚠️ Login first'; return; }
     soloStake = r.amount; soloLive = true;
+    if (window.bbHideGate) bbHideGate();
     if (m) m.textContent = '▶ ' + r.amount + ' ETB';
     newGame();
   }
   window.__bbSoloStart = startPaidSolo;
+  window.__bbSoloStartDemo = function () { soloStake = 0; soloLive = false; if (window.bbHideGate) bbHideGate(); newGame(); };
   async function loadBal() {
     try {
       const fmt = n => (n || 0).toLocaleString('en-US');
@@ -491,7 +505,6 @@
   }
   window.onLangChange = () => { render(); };
   loadBal();
-  newGame();
 
   /* pause button */
   let gamePaused = false;

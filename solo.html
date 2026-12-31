@@ -95,6 +95,8 @@
     <button type="button" class="stake-chip" data-v="100">100</button>
     <button type="button" class="stake-chip" data-v="500">500</button>
     <input type="number" id="customStake" class="custom-stake-input" placeholder="Other" min="2" max="10000">
+    <button type="button" class="mini-btn" id="bingoDemoBtn" style="background:#1db954;color:#fff;border:none;">▶ Demo (Free)</button>
+    <button type="button" class="mini-btn" id="bingoBetBtn" style="background:var(--accent);color:#1e2440;font-weight:800;">💰 Start Betting</button>
   </div>
 
   <div class="caller">
@@ -271,19 +273,16 @@ function buildCard() {
   return c;
 }
 
-function newGame() {
-  const stake = getActiveStake();
-  if (userBalance < stake) {
-    $('msg').textContent = '⚠️ በቂ ሂሳብ የለዎትም — እባክዎ Wallet ውስጥ ገብተው ዲፖዚት ያድርጉ።';
-    return;
-  }
-  userBalance -= stake;
-  $('balTag').textContent = '💰 ' + userBalance.toLocaleString() + ' ETB';
-  fetch('/api/wallet-pay', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token: bbToken(), code: 'BINGO_STAKE', playerId: 'BINGO_' + stake, amount: stake })
-  }).catch(() => {});
-
+let bingoStakePaid = false, bingoStakeAmt = 0, bingoGatePassed = false;
+function bingoShowGate() {
+  bingoStakePaid = false; bingoStakeAmt = 0; bingoGatePassed = false;
+  stopAuto(); stopTimer();
+  $('overlay').classList.remove('show');
+  const bar = document.querySelector('.stake-bar'); if (bar) bar.style.display = '';
+  $('msg').textContent = '';
+}
+function newGame() { bingoShowGate(); }
+function startBingoRound() {
   cards = []; marks = []; active = 0;
   called = []; pool = shuffle(range(1, 75)); gameOver = false;
   for (let i = 0; i < cardCount; i++) { cards.push(buildCard()); marks.push(new Set([12])); }
@@ -296,9 +295,33 @@ function newGame() {
   $('overlay').classList.remove('show');
   render();
 }
+function startBingoPaid(stake) {
+  userBalance -= stake;
+  $('balTag').textContent = '💰 ' + userBalance.toLocaleString() + ' ETB';
+  fetch('/api/wallet-pay', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ token: bbToken(), code: 'BINGO_STAKE', amount: stake })
+  }).catch(() => {});
+  bingoStakePaid = true; bingoStakeAmt = stake; bingoGatePassed = true;
+  const bar = document.querySelector('.stake-bar'); if (bar) bar.style.display = 'none';
+  startBingoRound();
+}
+$('bingoDemoBtn').addEventListener('click', () => {
+  bingoStakePaid = false; bingoStakeAmt = 0; bingoGatePassed = true;
+  const bar = document.querySelector('.stake-bar'); if (bar) bar.style.display = 'none';
+  startBingoRound();
+});
+$('bingoBetBtn').addEventListener('click', () => {
+  const stake = getActiveStake();
+  if (!bbToken()) { $('msg').textContent = '⚠️ Please log in first — then choose Betting.'; return; }
+  if (stake < 2) { $('msg').textContent = '⚠️ Minimum amount is 2 ETB.'; return; }
+  if (userBalance < stake) { $('msg').textContent = '⚠️ Not enough balance — deposit first.'; return; }
+  startBingoPaid(stake);
+});
 
 function render() {
   grid.innerHTML = '';
+  if (!cards.length) return;
   LETTERS.forEach(L => {
     const h = document.createElement('div');
     h.className = 'cell head c' + L; h.textContent = L;
@@ -371,21 +394,23 @@ function onWin(res) {
   stopAuto(); stopTimer();
   wins++; $('statWins').textContent = wins;
   
-  const stake = getActiveStake();
+  const stake = bingoStakePaid ? bingoStakeAmt : 0;
   const prize = stake * 3;
-  userBalance += prize;
-  $('balTag').textContent = '💰 ' + userBalance.toLocaleString() + ' ETB';
-  fetch('/api/wallet-pay', {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ token: bbToken(), code: 'BINGO_WIN', playerId: 'BINGO_WIN_' + prize, amount: -prize })
-  }).catch(() => {});
+  if (bingoStakePaid) {
+    userBalance += prize;
+    $('balTag').textContent = '💰 ' + userBalance.toLocaleString() + ' ETB';
+    fetch('/api/wallet-pay', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: bbToken(), code: 'BINGO_WIN', amount: -prize })
+    }).catch(() => {});
+  }
 
   document.querySelectorAll('.cell').forEach(el => {
     if (res.cells.includes(+el.dataset.id)) el.classList.add('win');
   });
   const secs = Math.round((Date.now() - startTime) / 1000);
   const names = { line: t('winLine'), two: t('winTwo'), corners: t('winCorners'), diamond: t('winDiamond'), x: t('winX'), full: t('winFull') };
-  $('winDetail').textContent = names[$('pattern').value] + ' (+ ' + prize + ' ETB Win!)' +
+  $('winDetail').textContent = names[$('pattern').value] + (bingoStakePaid ? ' (+ ' + prize + ' ETB Win!)' : ' (Demo — no prize)') +
     (cards.length > 1 ? t('onCard') + (res.i + 1) : '') +
     ' · ' + called.length + t('callsWord') + Math.floor(secs / 60) + 'm ' + (secs % 60) + 's';
   setTimeout(() => { $('overlay').classList.add('show'); sfxWin(); confetti(); }, 450);
@@ -395,6 +420,7 @@ function onWin(res) {
 /* ---------- calling ---------- */
 function callNumber() {
   if (gameOver) return;
+  if (!bingoGatePassed) return;
   if (pool.length === 0) { stopAuto(); $('msg').textContent = t('deckEmpty'); return; }
   if (!startTime) { startTime = Date.now(); startTimer(); }
   const n = pool.pop();
@@ -466,6 +492,7 @@ $('newBtn').addEventListener('click', newGame);
 $('playAgain').addEventListener('click', newGame);
 $('bingoBtn').addEventListener('click', () => {
   if (gameOver) return;
+  if (!bingoGatePassed) return;
   const res = evaluateWin();
   if (res) { onWin(res); return; }
   const b = $('bingoBtn');
@@ -534,7 +561,6 @@ $('soundBtn').textContent = t('soundOn');
 $('newBtn').textContent = t('newGame');
 $('bingoBtn').textContent = t('bingo');
 $('playAgain').textContent = t('newGame');
-newGame();
 
   /* pause button (v48) */
   let bingoPauseStart = 0, wasAuto = false;

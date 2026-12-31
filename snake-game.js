@@ -36,7 +36,7 @@
   function Snake(canvas, opts) {
     this.cv = canvas; this.ctx = canvas.getContext('2d');
     this.N = 20; this.cell = canvas.width / this.N;
-    this.target = (opts && opts.target) || 25;
+    this.target = (opts && opts.target) || 35;
     this.onScore = (opts && opts.onScore) || function () {};
     this.onEnd = (opts && opts.onEnd) || function () {};
     this.reset();

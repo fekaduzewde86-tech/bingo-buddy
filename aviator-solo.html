@@ -107,6 +107,7 @@
   var stage = $('stage'), cv = $('cv'), ctx = cv.getContext('2d');
   var W = 0, H = 0;
   var GROWTH = 0.18;               // multiplier = e^(GROWTH * t) — depends ONLY on time
+  var growthNow = GROWTH;      // per-round flight speed (0.15-0.21), independent of crash
   var WAIT_MS = 5000;
   var state = 'waiting';           // waiting | flying | crashed
   var waitEnd = 0, flyStart = 0, crashAt = 0, crashMult = 1;
@@ -187,11 +188,11 @@
 
   function genCrash() {
     var r = Math.random();
-    if (r < 0.10) return 1.00;                       // instant crash — 1 in 10 rounds
-    var c = 0.90 / (1 - r);                          // ~90% return to players (house keeps 10)
+    if (r < 0.12) return 1.00;                       // instant crash — 12% of rounds
+    var c = 0.88 / (1 - r);                          // ~88% return to players (house keeps 12)
     return Math.min(100, Math.max(1.01, Math.floor(c * 100) / 100));
   }
-  function multAt(t) { return Math.exp(GROWTH * t); }
+  function multAt(t) { return Math.exp(growthNow * t); }
   function elapsed() { return (performance.now() - flyStart) / 1000; }
   function posAt(t) {                    // flight path: depends ONLY on time + cosmetic wobble (never crashMult)
     var p = 1 - Math.exp(-t / 6.5);
@@ -380,6 +381,7 @@
     resize();
     state = 'waiting';
     crashMult = genCrash();
+    growthNow = 0.15 + Math.random() * 0.06;   // new flight speed every round — timing unpredictable
     wobPhase = Math.random() * 6.283; wobAmp = 4 + Math.random() * 7;  // new random wobble each round
     if (queuedBet > 0) { bet = queuedBet; queuedBet = 0; }
     else bet = 0;

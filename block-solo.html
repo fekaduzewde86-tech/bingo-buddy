@@ -40,7 +40,7 @@
       <div class="num"><span class="crown">👑</span><span id="scoreVal">0</span></div>
       <div class="bb-goal">
         <div class="lab"><span data-i18n="goalWord">Goal</span> · Lv.<span id="lvVal">1</span></div>
-        <div class="val" id="goalVal">50</div>
+        <div class="val" id="goalVal">60</div>
       </div>
     </div>
 
@@ -117,7 +117,7 @@
     $('bar3Fill').style.width = Math.min(100, lv * 12) + '%';
     $('bar3Num').textContent = lv;
   }
-  function onScore(score, lines, finished, reached, st) { setStats(score, lines, 50, st); }
+  function onScore(score, lines, finished, reached, st) { setStats(score, lines, 60, st); }
   function onEnd(reached, score, lines) {
     settleSolo(reached);
     $('endTitle').textContent = reached ? t('youReached') : ('🏁 ' + t('gameOverWord'));
@@ -145,16 +145,16 @@
     $('classicWrap').hidden = m !== 'classic';
     document.body.classList.toggle('classic-on', m === 'classic');
     if (m === 'falling') {
-      game = new BlockFall($('board'), { target: 50, onScore, onEnd, nextCanvas: $('nextCv') });
+      game = new BlockFall($('board'), { target: 60, onScore, onEnd, nextCanvas: $('nextCv') });
     } else {
-      game = new BlockClassic($('board8'), $('tray'), { target: 50, onScore, onEnd });
+      game = new BlockClassic($('board8'), $('tray'), { target: 60, onScore, onEnd });
     }
-    setStats(0, 0, 50);
+    setStats(0, 0, 60);
     game.start();
   }
-  $('modeSel').addEventListener('change', e => startGame(e.target.value));
-  $('modeToggle').addEventListener('click', () => startGame(mode === 'falling' ? 'classic' : 'falling'));
-  $('againBtn').addEventListener('click', startPaidSolo);
+  $('modeSel').addEventListener('change', e => { mode = e.target.value; if (game && game.destroy) game.destroy(); game = null; soloLive = false; soloStake = 0; if (window.bbShowGate) bbShowGate(); });
+  $('modeToggle').addEventListener('click', () => { mode = mode === 'falling' ? 'classic' : 'falling'; $('modeSel').value = mode; if (game && game.destroy) game.destroy(); game = null; soloLive = false; soloStake = 0; if (window.bbShowGate) bbShowGate(); });
+  $('againBtn').addEventListener('click', backToGate);
   $('pauseBtn').addEventListener('click', () => { if (mode === 'falling') setPaused(!paused); });
   $('resumeBtn').addEventListener('click', () => setPaused(false));
   $('gearBtn').addEventListener('click', () => {
@@ -167,20 +167,28 @@
 
   /* solo stake betting (min 2 Birr) */
   let soloStake = 0, soloLive = false;
+  function backToGate() {
+    soloLive = false; soloStake = 0;
+    const eo = document.getElementById('endOverlay'); if (eo) eo.classList.remove('show');
+    if (window.bbShowGate) bbShowGate();
+  }
   function settleSolo(won) {
-    if (!soloLive) return;
-    const s = soloStake; soloLive = false; soloStake = 0;
+    const s = soloLive ? soloStake : 0;
+    soloLive = false; soloStake = 0;
     if (won && s > 0) bbSoloWin('BLOCK_WIN', s * 3);
+    if (window.bbShowGate) bbShowGate();
   }
   async function startPaidSolo() {
     const r = await bbSoloStake('BLOCK');
     const m = document.getElementById('soloStakeMsg');
     if (!r.ok) { if (m) m.textContent = r.error === 'insufficient-funds' ? '⚠️ Insufficient — deposit first' : '⚠️ Login first'; return; }
     soloStake = r.amount; soloLive = true;
+    if (window.bbHideGate) bbHideGate();
     if (m) m.textContent = '▶ ' + r.amount + ' ETB';
     startGame(mode);
   }
   window.__bbSoloStart = startPaidSolo;
+  window.__bbSoloStartDemo = function () { soloStake = 0; soloLive = false; if (window.bbHideGate) bbHideGate(); startGame(mode); };
   async function loadBal() {
     try {
       const u = (typeof bbUser === 'function') ? bbUser() : null;
@@ -227,7 +235,6 @@
   });
 
   loadBal();
-  startGame('falling');
 </script>
 </body>
 </html>
