@@ -290,8 +290,8 @@
     $('poolMsg').textContent = t('poolRules');
     render();
   }
-  $('againBtn').addEventListener('click', startPaidSolo);
-  $('newBtn').addEventListener('click', startPaidSolo);
+  $('againBtn').addEventListener('click', backToGate);
+  $('newBtn').addEventListener('click', backToGate);
   $('gearBtn').addEventListener('click', () => {
     const sel = $('themeSel');
     const order = ['midnight', 'gold', 'ethiopia'];
@@ -301,20 +301,28 @@
 
   /* solo stake betting (min 2 Birr) */
   let soloStake = 0, soloLive = false;
+  function backToGate() {
+    soloLive = false; soloStake = 0;
+    const eo = document.getElementById('endOverlay'); if (eo) eo.classList.remove('show');
+    if (window.bbShowGate) bbShowGate();
+  }
   function settleSolo(won) {
-    if (!soloLive) return;
-    const s = soloStake; soloLive = false; soloStake = 0;
+    const s = soloLive ? soloStake : 0;
+    soloLive = false; soloStake = 0;
     if (won && s > 0) bbSoloWin('POOL_WIN', s * 3);
+    if (window.bbShowGate) bbShowGate();
   }
   async function startPaidSolo() {
     const r = await bbSoloStake('POOL');
     const m = document.getElementById('soloStakeMsg');
     if (!r.ok) { if (m) m.textContent = r.error === 'insufficient-funds' ? '⚠️ Insufficient — deposit first' : '⚠️ Login first'; return; }
     soloStake = r.amount; soloLive = true;
+    if (window.bbHideGate) bbHideGate();
     if (m) m.textContent = '▶ ' + r.amount + ' ETB';
     newGame();
   }
   window.__bbSoloStart = startPaidSolo;
+  window.__bbSoloStartDemo = function () { soloStake = 0; soloLive = false; if (window.bbHideGate) bbHideGate(); newGame(); };
   async function loadBal() {
     try {
       const fmt = n => (n || 0).toLocaleString('en-US');
@@ -328,7 +336,6 @@
   }
   window.onLangChange = () => { render(); };
   loadBal();
-  newGame();
 
   /* pause button (v48) */
   let gamePaused = false;
