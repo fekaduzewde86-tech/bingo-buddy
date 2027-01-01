@@ -47,9 +47,10 @@
     </div>
     <div class="bb-foot">
       <div>🧱 Moves <span id="movesVal">0</span> / <span id="limitVal">0</span></div>
+      <div>⏱ <span id="timeVal">75</span>s</div>
       <div class="bb-next">⭐ Level <span id="lvVal2">1</span>/3</div>
     </div>
-    <p style="text-align:center; font-size:13px; opacity:.9; margin:6px 0 2px;">Swipe on the maze or use the arrows. Reach ⭐. Finish Level 3 to win!</p>
+    <p style="text-align:center; font-size:13px; opacity:.9; margin:6px 0 2px;">Swipe or use arrows. Collect 3 🔑 per level, then reach ⭐. Betting: 75s timer — finish Level 3 to win 2×!</p>
     <div class="snake-pad">
       <button class="pad-btn" data-dir="left" style="grid-column:1;">◀</button>
       <button class="pad-btn" data-dir="up" style="grid-column:2;">▲</button>
@@ -81,6 +82,7 @@
   const LEVELS = [null, { cols: 9, rows: 13 }, { cols: 11, rows: 15 }, { cols: 13, rows: 17 }];
   const CELL = 32;
   let maze = null, px = 0, py = 0, level = 1, moves = 0, totalMoves = 0, moveLimit = 0, playing = false, toastTimer = null;
+  let keys = [], keysGot = 0, timed = false, timeLeft = 75, timerId = null, levelClearing = false;
 
   /* ---- perfect maze generation (recursive backtracker) ---- */
   function genMaze(cols, rows) {
@@ -126,11 +128,17 @@
     const cv = $('board'), ctx = cv.getContext('2d');
     ctx.clearRect(0, 0, cv.width, cv.height);
     ctx.fillStyle = '#101c30'; ctx.fillRect(0, 0, cv.width, cv.height);
-    // exit cell
+    // exit cell (locked until 3 keys collected)
     const ex = (maze.cols - 1) * CELL, ey = (maze.rows - 1) * CELL;
-    ctx.fillStyle = 'rgba(46,204,113,.35)'; ctx.fillRect(ex, ey, CELL, CELL);
+    const unlocked = keysGot >= 3;
+    ctx.fillStyle = unlocked ? 'rgba(46,204,113,.35)' : 'rgba(255,255,255,.08)'; ctx.fillRect(ex, ey, CELL, CELL);
     ctx.font = (CELL - 4) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('⭐', ex + CELL / 2, ey + CELL / 2 + 1);
+    ctx.fillStyle = unlocked ? '#ffffff' : '#8a94a6';
+    ctx.fillText(unlocked ? '⭐' : '🔒', ex + CELL / 2, ey + CELL / 2 + 1);
+    ctx.fillStyle = '#ffffff';
+    // keys
+    ctx.font = (CELL - 6) + 'px serif';
+    for (const k of keys) if (!k.got) ctx.fillText('🔑', k.x * CELL + CELL / 2, k.y * CELL + CELL / 2 + 1);
     ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
     ctx.beginPath();
     for (const c of maze.cells) {
@@ -154,69 +162,96 @@
     $('lvVal').textContent = level; $('lvVal2').textContent = level;
     $('goalVal').textContent = '⭐ ' + fmt(Math.max(0, moveLimit - moves));
     $('movesVal').textContent = fmt(moves); $('limitVal').textContent = fmt(moveLimit);
+    $('timeVal').textContent = timed ? Math.max(0, Math.ceil(timeLeft)) : '∞';
   }
   function showToast(text) {
-    const t = $('toast'); t.textContent = text; t.style.display = 'flex';
+    const t = $('toast'); t.innerHTML = text; t.style.display = 'flex';
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { t.style.display = 'none'; }, 1300);
   }
 
   /* ---- game flow ---- */
   function loadLevel(lv) {
-    level = lv; moves = 0;
+    level = lv; moves = 0; levelClearing = false;
     const spec = LEVELS[lv];
     maze = genMaze(spec.cols, spec.rows);
     const cv = $('board'); cv.width = spec.cols * CELL; cv.height = spec.rows * CELL;
     const sp = shortestPath(maze);
-    moveLimit = sp + Math.ceil(sp * 0.6) + 8;
+    moveLimit = timed ? sp + Math.ceil(sp * 1.25) + 5 : sp + Math.ceil(sp * 1.6) + 8;
     px = 0; py = 0;
+    keys = []; keysGot = 0;
+    const spots = [];
+    for (let y = 0; y < spec.rows; y++) for (let x = 0; x < spec.cols; x++) {
+      if ((x === 0 && y === 0) || (x === spec.cols - 1 && y === spec.rows - 1)) continue;
+      spots.push({ x, y });
+    }
+    for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const tmp = spots[i]; spots[i] = spots[j]; spots[j] = tmp; }
+    for (let i = 0; i < 3; i++) keys.push({ x: spots[i].x, y: spots[i].y, got: false });
     draw(); updateHud();
   }
+  function stopTimer() { if (timerId) { clearInterval(timerId); timerId = null; } }
+  function startTimer() {
+    stopTimer(); timeLeft = 75;
+    if (!timed) { updateHud(); return; }
+    const endAt = Date.now() + 75000;
+    timerId = setInterval(() => {
+      timeLeft = Math.max(0, (endAt - Date.now()) / 1000);
+      updateHud();
+      if (timeLeft <= 0) endGame(false, 'time');
+    }, 250);
+  }
   function move(dx, dy) {
-    if (!playing || !maze) return;
+    if (!playing || !maze || levelClearing) return;
     const cell = maze.at(px, py);
     const wallKey = dx === 1 ? 'E' : dx === -1 ? 'W' : dy === 1 ? 'S' : 'N';
     if (cell.wall[wallKey]) return;
     px += dx; py += dy; moves++; totalMoves++;
+    const key = keys.find(k => !k.got && k.x === px && k.y === py);
+    if (key) { key.got = true; keysGot++; showToast('🔑 Key ' + keysGot + '/3'); }
     draw(); updateHud();
     if (px === maze.cols - 1 && py === maze.rows - 1) {
+      if (keysGot < 3) { showToast('🔒 Collect keys first! (' + keysGot + '/3)'); return; }
       if (level >= GOAL_LEVEL) { endGame(true); }
       else {
+        levelClearing = true;
         showToast('⭐ Level ' + level + ' Complete!<br>▶ Level ' + (level + 1));
-        setTimeout(() => loadLevel(level + 1), 900);
+        setTimeout(() => { if (playing) loadLevel(level + 1); }, 900);
       }
       return;
     }
     if (moves >= moveLimit) endGame(false);
   }
-  function endGame(won) {
-    playing = false;
+  function endGame(won, reason) {
+    if (!playing && !won) return;
+    playing = false; stopTimer();
     settleSolo(won);
     $('endTitle').textContent = won ? '🏆 You Win!' : '🏁 Game Over';
     $('endText').textContent = won
       ? 'Maze complete! Level 3 finished.'
-      : 'Out of moves on Level ' + level + '. Try again!';
+      : (reason === 'time' ? "Time's up! You ran out of 75 seconds." : 'Out of moves on Level ' + level + '. Try again!');
     $('endScore').textContent = fmt(totalMoves);
     setTimeout(() => $('endOverlay').classList.add('show'), won ? 350 : 700);
   }
   function startGame() {
     $('endOverlay').classList.remove('show');
     $('toast').style.display = 'none';
+    timed = soloLive;
     totalMoves = 0; playing = true;
+    startTimer();
     loadLevel(1);
   }
 
   /* solo stake betting (min 2 Birr) */
   let soloStake = 0, soloLive = false;
   function backToGate() {
-    soloLive = false; soloStake = 0; playing = false;
+    soloLive = false; soloStake = 0; playing = false; stopTimer(); timed = false;
     const eo = document.getElementById('endOverlay'); if (eo) eo.classList.remove('show');
     if (window.bbShowGate) bbShowGate();
   }
   function settleSolo(won) {
     const s = soloLive ? soloStake : 0;
     soloLive = false; soloStake = 0;
-    if (won && s > 0) bbSoloWin('MAZE_WIN', s * 3);
+    if (won && s > 0) bbSoloWin('MAZE_WIN', s * 2);
     if (window.bbShowGate) bbShowGate();
   }
   async function startPaidSolo() {
