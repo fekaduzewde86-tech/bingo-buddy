@@ -137,6 +137,13 @@
         <div class="game-name" style="color:#e11d48;">Aviator</div>
         <div class="game-sub">2 Br+</div>
       </a>
+
+      <!-- 10. Maze -->
+      <a class="game-card" href="maze-solo.html">
+        <div class="game-icon">🌀</div>
+        <div class="game-name">Maze</div>
+        <div class="game-sub">2 Br+</div>
+      </a>
     </div>
   </div>
 
@@ -144,6 +151,18 @@
   <div style="display:flex; gap:6px; margin-bottom:4px;">
     <button class="menu-btn" id="howtoBtn" style="padding:14px 10px; font-size:17px; flex:1;">📖 ሩልስ (Rules)</button>
     <a href="wallet.html" class="menu-btn" style="padding:14px 10px; font-size:17px; flex:1; text-align:center; text-decoration:none; display:flex; align-items:center; justify-content:center;">💰 My Wallet</a>
+  </div>
+
+  <!-- Share with friends -->
+  <div style="margin:10px 0 4px; padding:12px; border:1px solid rgba(255,255,255,.15); border-radius:14px; background:rgba(255,255,255,.04); text-align:center;">
+    <div style="font-size:15px; font-weight:700; margin-bottom:4px;">📤 Share SEBA DEREJA GAME ZONE</div>
+    <div style="font-size:12px; opacity:.85; margin-bottom:10px;">አብሮት ይጫወት ለነበረው ጓደኞት ሼር አድርጉት!</div>
+    <div style="display:flex; gap:6px;">
+      <button onclick="bbShareWhatsApp()" style="flex:1; padding:12px 6px; font-size:15px; font-weight:700; border:none; border-radius:10px; background:#25D366; color:#06351a; cursor:pointer;">WhatsApp</button>
+      <button onclick="bbShareTelegram()" style="flex:1; padding:12px 6px; font-size:15px; font-weight:700; border:none; border-radius:10px; background:#229ED9; color:#ffffff; cursor:pointer;">Telegram</button>
+      <button onclick="bbCopyGameLink()" style="flex:1; padding:12px 6px; font-size:15px; font-weight:700; border:none; border-radius:10px; background:#f4c542; color:#3a2a00; cursor:pointer;">🔗 Copy Link</button>
+    </div>
+    <div id="shareMsg" style="font-size:12px; min-height:16px; margin-top:6px; color:#7ee2a8;"></div>
   </div>
 </div>
 
@@ -169,6 +188,24 @@
   document.getElementById('howtoBtn').addEventListener('click', () => ov.classList.add('show'));
   document.getElementById('howtoClose').addEventListener('click', () => ov.classList.remove('show'));
   ov.addEventListener('click', e => { if (e.target === ov) ov.classList.remove('show'); });
+
+  const BB_GAME_URL = 'https://bingo-buddy.onrender.com/';
+  const BB_SHARE_TEXT = '🎮 ሰባ ደረጃ ጌም ዞን — የቆየ ጨዋታ፣ አዲስ መንገድ!\nቢንጎ፣ tetris፣ snake፣ ዳማ፣ ፑል፣ ከረንቦላ፣ ኬኖ እና አቪየተር 📱\n🎁 በመጀመሪያ ማስገባት ላይ 50% ቦነስ!\nጨዋታውን እዚህ ይጫወቱ 👇\n' + BB_GAME_URL;
+  function bbShareWhatsApp() { window.open('https://wa.me/?text=' + encodeURIComponent(BB_SHARE_TEXT), '_blank'); }
+  function bbShareTelegram() { window.open('https://t.me/share/url?url=' + encodeURIComponent(BB_GAME_URL) + '&text=' + encodeURIComponent(BB_SHARE_TEXT), '_blank'); }
+  async function bbCopyGameLink() {
+    const msg = document.getElementById('shareMsg');
+    try {
+      await navigator.clipboard.writeText(BB_SHARE_TEXT);
+      if (msg) msg.textContent = '✅ Link copied — paste it to your friend!';
+    } catch (e) {
+      try {
+        const ta = document.createElement('textarea'); ta.value = BB_SHARE_TEXT;
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+        if (msg) msg.textContent = '✅ Link copied — paste it to your friend!';
+      } catch (e2) { if (msg) msg.textContent = BB_GAME_URL; }
+    }
+  }
 </script>
 </body>
 </html>

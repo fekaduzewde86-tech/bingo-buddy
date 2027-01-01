@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Maze Solo — ሰባ ደረጃ ጌም ዞን</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="theme-color" content="#1d3a5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+</head>
+<body data-theme="midnight">
+<div class="app">
+  <div class="bb-stage">
+    <div class="bb-appbar">
+      <a class="bb-iconbtn" href="index.html">🏠</a>
+      <div class="bb-title">🌀 Maze</div>
+      <button class="bb-iconbtn" id="gearBtn">⚙️</button>
+      <select id="themeSel" class="mini-select" style="display:none">
+        <option value="midnight" data-i18n="thMidnight"></option>
+        <option value="gold" data-i18n="thGold"></option>
+        <option value="ethiopia" data-i18n="thEthiopia"></option>
+      </select>
+    </div>
+
+    <div id="soloStakeBar"></div>
+    <div class="bb-row">
+      <a class="bb-pill" href="index.html" data-i18n="bbMenu">← Menu</a>
+      <span class="bb-pill grow">🎯 <span data-i18n="goalWord">Goal</span>: Finish Level 3</span>
+      <span class="bb-pill bb-bal" id="balPill">💰 0 ETB</span>
+      <button class="bb-pill" id="langBtn" data-i18n="langBtn">አማርኛ</button>
+    </div>
+
+    <div class="bb-score">
+      <div class="num">🌀 <span id="scoreVal">0</span></div>
+      <div class="bb-goal">
+        <div class="lab">Level <span id="lvVal">1</span> / 3</div>
+        <div class="val" id="goalVal">⭐ 0</div>
+      </div>
+    </div>
+
+    <div class="bb-frame" style="width:min(94vw,360px); margin:0 auto; aspect-ratio:auto;">
+      <canvas id="board" width="288" height="416" style="width:100%; height:auto; display:block; touch-action:none;"></canvas>
+      <div id="toast" style="position:absolute; inset:0; display:none; align-items:center; justify-content:center; text-align:center; font-size:24px; font-weight:900; color:#fff; text-shadow:0 2px 10px rgba(0,0,0,.8); pointer-events:none;"></div>
+    </div>
+    <div class="bb-foot">
+      <div>🧱 Moves <span id="movesVal">0</span> / <span id="limitVal">0</span></div>
+      <div class="bb-next">⭐ Level <span id="lvVal2">1</span>/3</div>
+    </div>
+    <p style="text-align:center; font-size:13px; opacity:.9; margin:6px 0 2px;">Swipe on the maze or use the arrows. Reach ⭐. Finish Level 3 to win!</p>
+    <div class="snake-pad">
+      <button class="pad-btn" data-dir="left" style="grid-column:1;">◀</button>
+      <button class="pad-btn" data-dir="up" style="grid-column:2;">▲</button>
+      <button class="pad-btn" data-dir="right" style="grid-column:3;">▶</button>
+      <button class="pad-btn" data-dir="down" style="grid-column:2;grid-row:2;">▼</button>
+    </div>
+  </div>
+
+  <p class="fineprint" data-i18n="fineprint"></p>
+</div>
+
+<div class="overlay" id="endOverlay">
+  <h2 id="endTitle">🏁</h2>
+  <p id="endText" style="font-size:18px;font-weight:800;"></p>
+  <p id="endScore" style="font-size:34px;font-weight:900;color:var(--accent);"></p>
+  <button class="btn" id="againBtn" style="max-width:280px" data-i18n="playAgain"></button>
+  <a class="btn ghost" href="index.html" style="max-width:280px;text-decoration:none;text-align:center;" data-i18n="backHome"></a>
+</div>
+
+<script src="app.js"></script>
+<script src="i18n.js"></script>
+<script src="theme.js"></script>
+<script src="wallet-ui.js"></script>
+<script>
+  initI18n(); initTheme();
+  const $ = id => document.getElementById(id);
+  const fmt = n => (n || 0).toLocaleString('en-US');
+  const GOAL_LEVEL = 3;
+  const LEVELS = [null, { cols: 9, rows: 13 }, { cols: 11, rows: 15 }, { cols: 13, rows: 17 }];
+  const CELL = 32;
+  let maze = null, px = 0, py = 0, level = 1, moves = 0, totalMoves = 0, moveLimit = 0, playing = false, toastTimer = null;
+
+  /* ---- perfect maze generation (recursive backtracker) ---- */
+  function genMaze(cols, rows) {
+    const cells = [];
+    for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++)
+      cells.push({ x, y, visited: false, wall: { N: true, E: true, S: true, W: true } });
+    const at = (x, y) => cells[y * cols + x];
+    const stack = [at(0, 0)]; at(0, 0).visited = true;
+    const dirs = [ { dx: 0, dy: -1, w: 'N', o: 'S' }, { dx: 1, dy: 0, w: 'E', o: 'W' }, { dx: 0, dy: 1, w: 'S', o: 'N' }, { dx: -1, dy: 0, w: 'W', o: 'E' } ];
+    while (stack.length) {
+      const cur = stack[stack.length - 1];
+      const options = dirs.filter(d => {
+        const nx = cur.x + d.dx, ny = cur.y + d.dy;
+        return nx >= 0 && ny >= 0 && nx < cols && ny < rows && !at(nx, ny).visited;
+      });
+      if (!options.length) { stack.pop(); continue; }
+      const d = options[Math.floor(Math.random() * options.length)];
+      const nxt = at(cur.x + d.dx, cur.y + d.dy);
+      cur.wall[d.w] = false; nxt.wall[d.o] = false; nxt.visited = true;
+      stack.push(nxt);
+    }
+    return { cols, rows, cells, at };
+  }
+  function shortestPath(mz) {
+    const dist = new Map(); dist.set('0,0', 0);
+    const q = [[0, 0]]; let head = 0;
+    const dirs = [ { dx: 0, dy: -1, w: 'N' }, { dx: 1, dy: 0, w: 'E' }, { dx: 0, dy: 1, w: 'S' }, { dx: -1, dy: 0, w: 'W' } ];
+    while (head < q.length) {
+      const [x, y] = q[head++]; const d0 = dist.get(x + ',' + y);
+      if (x === mz.cols - 1 && y === mz.rows - 1) return d0;
+      for (const d of dirs) {
+        if (mz.at(x, y).wall[d.w]) continue;
+        const nx = x + d.dx, ny = y + d.dy, k = nx + ',' + ny;
+        if (!dist.has(k)) { dist.set(k, d0 + 1); q.push([nx, ny]); }
+      }
+    }
+    return 999;
+  }
+
+  /* ---- drawing ---- */
+  function draw() {
+    if (!maze) return;
+    const cv = $('board'), ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = '#101c30'; ctx.fillRect(0, 0, cv.width, cv.height);
+    // exit cell
+    const ex = (maze.cols - 1) * CELL, ey = (maze.rows - 1) * CELL;
+    ctx.fillStyle = 'rgba(46,204,113,.35)'; ctx.fillRect(ex, ey, CELL, CELL);
+    ctx.font = (CELL - 4) + 'px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('⭐', ex + CELL / 2, ey + CELL / 2 + 1);
+    ctx.strokeStyle = 'rgba(255,255,255,.92)'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (const c of maze.cells) {
+      const X = c.x * CELL, Y = c.y * CELL;
+      if (c.wall.N) { ctx.moveTo(X, Y + 2); ctx.lineTo(X + CELL, Y + 2); }
+      if (c.wall.W) { ctx.moveTo(X + 2, Y); ctx.lineTo(X + 2, Y + CELL); }
+      if (c.wall.S && c.y === maze.rows - 1) { ctx.moveTo(X, Y + CELL - 2); ctx.lineTo(X + CELL, Y + CELL - 2); }
+      if (c.wall.E && c.x === maze.cols - 1) { ctx.moveTo(X + CELL - 2, Y); ctx.lineTo(X + CELL - 2, Y + CELL); }
+    }
+    ctx.stroke();
+    // player
+    const cx = px * CELL + CELL / 2, cy = py * CELL + CELL / 2;
+    ctx.beginPath(); ctx.arc(cx, cy, CELL * 0.32, 0, Math.PI * 2);
+    ctx.fillStyle = '#f4c542'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#7a5b00'; ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx - 3.5, cy - 2, 2, 0, Math.PI * 2); ctx.arc(cx + 3.5, cy - 2, 2, 0, Math.PI * 2);
+    ctx.fillStyle = '#3a2a00'; ctx.fill();
+  }
+  function updateHud() {
+    $('scoreVal').textContent = fmt(totalMoves);
+    $('lvVal').textContent = level; $('lvVal2').textContent = level;
+    $('goalVal').textContent = '⭐ ' + fmt(Math.max(0, moveLimit - moves));
+    $('movesVal').textContent = fmt(moves); $('limitVal').textContent = fmt(moveLimit);
+  }
+  function showToast(text) {
+    const t = $('toast'); t.textContent = text; t.style.display = 'flex';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.display = 'none'; }, 1300);
+  }
+
+  /* ---- game flow ---- */
+  function loadLevel(lv) {
+    level = lv; moves = 0;
+    const spec = LEVELS[lv];
+    maze = genMaze(spec.cols, spec.rows);
+    const cv = $('board'); cv.width = spec.cols * CELL; cv.height = spec.rows * CELL;
+    const sp = shortestPath(maze);
+    moveLimit = sp + Math.ceil(sp * 0.6) + 8;
+    px = 0; py = 0;
+    draw(); updateHud();
+  }
+  function move(dx, dy) {
+    if (!playing || !maze) return;
+    const cell = maze.at(px, py);
+    const wallKey = dx === 1 ? 'E' : dx === -1 ? 'W' : dy === 1 ? 'S' : 'N';
+    if (cell.wall[wallKey]) return;
+    px += dx; py += dy; moves++; totalMoves++;
+    draw(); updateHud();
+    if (px === maze.cols - 1 && py === maze.rows - 1) {
+      if (level >= GOAL_LEVEL) { endGame(true); }
+      else {
+        showToast('⭐ Level ' + level + ' Complete!<br>▶ Level ' + (level + 1));
+        setTimeout(() => loadLevel(level + 1), 900);
+      }
+      return;
+    }
+    if (moves >= moveLimit) endGame(false);
+  }
+  function endGame(won) {
+    playing = false;
+    settleSolo(won);
+    $('endTitle').textContent = won ? '🏆 You Win!' : '🏁 Game Over';
+    $('endText').textContent = won
+      ? 'Maze complete! Level 3 finished.'
+      : 'Out of moves on Level ' + level + '. Try again!';
+    $('endScore').textContent = fmt(totalMoves);
+    setTimeout(() => $('endOverlay').classList.add('show'), won ? 350 : 700);
+  }
+  function startGame() {
+    $('endOverlay').classList.remove('show');
+    $('toast').style.display = 'none';
+    totalMoves = 0; playing = true;
+    loadLevel(1);
+  }
+
+  /* solo stake betting (min 2 Birr) */
+  let soloStake = 0, soloLive = false;
+  function backToGate() {
+    soloLive = false; soloStake = 0; playing = false;
+    const eo = document.getElementById('endOverlay'); if (eo) eo.classList.remove('show');
+    if (window.bbShowGate) bbShowGate();
+  }
+  function settleSolo(won) {
+    const s = soloLive ? soloStake : 0;
+    soloLive = false; soloStake = 0;
+    if (won && s > 0) bbSoloWin('MAZE_WIN', s * 3);
+    if (window.bbShowGate) bbShowGate();
+  }
+  async function startPaidSolo() {
+    const r = await bbSoloStake('MAZE');
+    const m = document.getElementById('soloStakeMsg');
+    if (!r.ok) { if (m) m.textContent = r.error === 'insufficient-funds' ? '⚠️ Insufficient — deposit first' : '⚠️ Login first'; return; }
+    soloStake = r.amount; soloLive = true;
+    if (window.bbHideGate) bbHideGate();
+    if (m) m.textContent = '▶ ' + r.amount + ' ETB';
+    startGame();
+  }
+  window.__bbSoloStart = startPaidSolo;
+  window.__bbSoloStartDemo = function () { soloStake = 0; soloLive = false; if (window.bbHideGate) bbHideGate(); startGame(); };
+
+  $('againBtn').addEventListener('click', backToGate);
+  $('gearBtn').addEventListener('click', () => {
+    const sel = $('themeSel');
+    const order = ['midnight', 'gold', 'ethiopia'];
+    sel.value = order[(order.indexOf(sel.value) + 1) % order.length];
+    sel.dispatchEvent(new Event('change'));
+  });
+
+  const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  document.querySelectorAll('.snake-pad .pad-btn').forEach(b => {
+    const d = DIRS[b.dataset.dir];
+    if (!d) return;
+    b.addEventListener('pointerdown', e => { e.preventDefault(); move(d[0], d[1]); });
+  });
+  document.addEventListener('keydown', e => {
+    const k = e.key;
+    if (k === 'ArrowUp' || k === 'w' || k === 'W') { move(0, -1); e.preventDefault(); }
+    else if (k === 'ArrowDown' || k === 's' || k === 'S') { move(0, 1); e.preventDefault(); }
+    else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { move(-1, 0); e.preventDefault(); }
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') { move(1, 0); e.preventDefault(); }
+  });
+  // swipe on canvas
+  let touchX = null, touchY = null;
+  const board = $('board');
+  board.addEventListener('touchstart', e => { const t = e.changedTouches[0]; touchX = t.clientX; touchY = t.clientY; }, { passive: true });
+  board.addEventListener('touchend', e => {
+    if (touchX === null) return;
+    const t = e.changedTouches[0]; const dx = t.clientX - touchX, dy = t.clientY - touchY;
+    touchX = touchY = null;
+    if (Math.abs(dx) < 24 && Math.abs(dy) < 24) return;
+    if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? 1 : -1, 0); else move(0, dy > 0 ? 1 : -1);
+    e.preventDefault();
+  }, { passive: false });
+
+  async function loadBal() {
+    try {
+      const u = (typeof bbUser === 'function') ? bbUser() : null;
+      if (u && u.balance != null) $('balPill').textContent = '💰 ' + fmt(u.balance) + ' ETB';
+      if (typeof bbToken === 'function' && bbToken() && typeof bbMe === 'function') {
+        const me = await bbMe();
+        if (me && me.user) $('balPill').textContent = '💰 ' + fmt(me.user.balance) + ' ETB';
+      }
+    } catch (e) {}
+  }
+
+  loadLevel(1); // preview board behind the gate
+  loadBal();
+</script>
+</body>
+</html>
